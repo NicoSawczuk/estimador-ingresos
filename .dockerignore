@@ -1,0 +1,23 @@
+# Dependencias y builds: se generan dentro de la imagen
+node_modules
+.next
+
+# VCS y configuración local
+.git
+.gitignore
+.cursor
+
+# Secrets: la config de Mongo va por docker-compose, nunca en la imagen
+.env*
+!.env.example
+
+# No hacen falta dentro de la imagen
+Dockerfile
+docker-compose*.yml
+.dockerignore
+README.md
+AGENTS.md
+
+# Logs
+*.log
+npm-debug.log*

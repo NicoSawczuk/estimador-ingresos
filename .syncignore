@@ -1,0 +1,7 @@
+# Excluido de la synchronized file share de Docker Desktop.
+# Sintaxis igual que .dockerignore (raíz de la share solamente).
+node_modules
+.next
+.git
+.gitignore
+*.log

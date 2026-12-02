@@ -1,0 +1,15 @@
+# Desarrollo: se carga automáticamente junto con docker-compose.yml.
+# No usar con -f explícito (para producción: docker compose -f docker-compose.yml up --build -d)
+
+services:
+  next:
+    build:
+      target: dev
+    command: npm run dev
+    restart: "no"
+    volumes:
+      # Código en vivo desde la máquina; node_modules y .next quedan en
+      # volúmenes anónimos para no mezclar binarios Linux con Windows.
+      - .:/app
+      - /app/node_modules
+      - /app/.next
