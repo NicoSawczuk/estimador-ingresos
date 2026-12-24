@@ -54,11 +54,13 @@ src/
 │       └── types.ts
 ├── components/
 │   ├── layout/
-│   └── shared/
+│   ├── shared/
+│   └── ui/
 ├── lib/
 │   ├── mongodb/
 │   │   └── connection.ts
 │   └── utils/
+│       └── cn.ts
 └── config/
 ```
 
@@ -89,11 +91,12 @@ If business logic grows, introduce `services/` for use cases or `repositories/` 
 
 ### `src/components`
 
-- `shared/`: components reused by more than one feature.
-- `layout/`: shared structural UI elements.
-- Do not place components here if they are used by only one feature.
+- `ui/`: shared design-system primitives (`Button`, `IconButton`, `Input`, `Select`, `Field`, `Dialog`, `Alert`, `Card`, `ListCard`, `ListRow`, `EmptyState`, `PageHeader`, `PageContainer`, `CurrencyChip`). They own the visual Tailwind recipes and accessibility wiring; features compose them instead of repeating classes.
+- `shared/`: non-primitive reusable pieces (for example `icons.tsx`).
+- `layout/`: shared structural UI elements (navbar, theme button).
+- Do not place components here if they are used by only one feature; feature markup and domain-specific components stay in the feature.
 
-There is no external UI component library. Components are built with semantic HTML and Tailwind.
+There is no external UI component library. Components are built with semantic HTML and Tailwind. Only the primitives in `ui/` define visual class variants; features add layout classes through `cn` (`src/lib/utils/cn.ts`).
 
 ### `src/lib`
 
