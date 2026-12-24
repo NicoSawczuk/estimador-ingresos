@@ -14,4 +14,9 @@ export const createIncomeTypeSchema = z.object({
   currency: currencySchema,
 });
 
+export const updateIncomeTypeSchema = createIncomeTypeSchema.pick({
+  title: true,
+  description: true,
+});
+
 export type CreateIncomeTypeInput = z.infer<typeof createIncomeTypeSchema>;

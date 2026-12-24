@@ -29,3 +29,8 @@ export type CreateIncomeTypeState = {
   fieldErrors: Partial<Record<IncomeTypeField, string>>;
   message?: string;
 };
+
+export type DeleteIncomeTypeState = {
+  status: "idle" | "success" | "error";
+  message?: string;
+};
