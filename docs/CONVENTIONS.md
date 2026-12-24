@@ -48,6 +48,8 @@ Do not add redundant prefixes or suffixes such as `I` for interfaces.
 - Keep the client boundary as low in the tree as possible.
 - Avoid giant components that mix data loading, business rules, and presentation.
 - Do not create generic components with many optional props to solve a single use case.
+- Reuse the primitives from `src/components/ui` for common controls and patterns; do not re-declare button, input, field, dialog, alert, card, or page-header class recipes in feature components. Add a new variant to the primitive when it is genuinely needed instead of overriding visual classes with `className`.
+- Use `cn` from `src/lib/utils/cn.ts` when conditionally composing classes or merging layout overrides; do not concatenate class strings manually.
 
 ## Functions and business logic
 

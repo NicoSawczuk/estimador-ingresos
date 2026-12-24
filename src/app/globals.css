@@ -1,26 +1,130 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+
+  --background: light-dark(#fbfbfd, #0a0b0f);
+  --surface: light-dark(#ffffff, #12141a);
+  --surface-muted: light-dark(#f4f5f8, #181b23);
+  --border: light-dark(#e7e9ef, #242833);
+  --border-strong: light-dark(#d3d7e0, #333949);
+  --foreground: light-dark(#0c0e14, #f3f4f6);
+  --muted-foreground: light-dark(#667085, #98a2b3);
+  --overlay: light-dark(#0c0e14, #000000);
+
+  --primary: light-dark(#5b4bff, #8b83ff);
+  --primary-hover: light-dark(#4a3ae6, #a29bff);
+  --primary-foreground: light-dark(#ffffff, #0a0b0f);
+  --primary-soft: light-dark(#efedff, #1e1b3b);
+
+  --success: light-dark(#12b76a, #22c55e);
+  --success-soft: light-dark(#e8f8f0, #0c2a1e);
+  --success-strong: light-dark(#067647, #4ade80);
+
+  --warning: light-dark(#f79009, #f59e0b);
+  --warning-soft: light-dark(#fff4e5, #2a1f0a);
+  --warning-strong: light-dark(#b54708, #fbbf24);
+
+  --danger: light-dark(#f04438, #f04438);
+  --danger-soft: light-dark(#feeceb, #2c1214);
+  --danger-strong: light-dark(#b42318, #fda29b);
+
+  --cat-1: light-dark(#6c5ce7, #8b83ff);
+  --cat-2: light-dark(#2e90fa, #60a5fa);
+  --cat-3: light-dark(#14b8a6, #2dd4bf);
+  --cat-4: light-dark(#22c55e, #4ade80);
+  --cat-5: light-dark(#f59e0b, #fbbf24);
+  --cat-6: light-dark(#f97316, #fb923c);
+  --cat-7: light-dark(#f43f5e, #fb7185);
+  --cat-8: light-dark(#d946ef, #e879f9);
+  --unassigned: light-dark(#98a2b3, #98a2b3);
+  --unassigned-soft: light-dark(#f2f4f7, #1c2029);
+
+  --currency-usd: light-dark(#12b76a, #22c55e);
+  --currency-usd-soft: light-dark(#e8f8f0, #0c2a1e);
+  --currency-usd-strong: light-dark(#067647, #4ade80);
+  --currency-ars: light-dark(#2e90fa, #60a5fa);
+  --currency-ars-soft: light-dark(#eaf4ff, #0f2238);
+  --currency-ars-strong: light-dark(#175cd3, #84caff);
+
+  --card-shadow:
+    0 1px 2px rgb(12 14 20 / 0.04), 0 12px 32px -16px rgb(12 14 20 / 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --card-shadow:
+      0 1px 0 rgb(255 255 255 / 0.04), 0 16px 40px -20px rgb(0 0 0 / 0.7);
+  }
+}
+
+:root[data-theme="dark"] {
+  --card-shadow:
+    0 1px 0 rgb(255 255 255 / 0.04), 0 16px 40px -20px rgb(0 0 0 / 0.7);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-overlay: var(--overlay);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-ring: var(--primary);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-strong: var(--success-strong);
+
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
+
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-strong: var(--danger-strong);
+
+  --color-cat-1: var(--cat-1);
+  --color-cat-2: var(--cat-2);
+  --color-cat-3: var(--cat-3);
+  --color-cat-4: var(--cat-4);
+  --color-cat-5: var(--cat-5);
+  --color-cat-6: var(--cat-6);
+  --color-cat-7: var(--cat-7);
+  --color-cat-8: var(--cat-8);
+  --color-unassigned: var(--unassigned);
+  --color-unassigned-soft: var(--unassigned-soft);
+
+  --color-currency-usd: var(--currency-usd);
+  --color-currency-usd-soft: var(--currency-usd-soft);
+  --color-currency-usd-strong: var(--currency-usd-strong);
+  --color-currency-ars: var(--currency-ars);
+  --color-currency-ars-soft: var(--currency-ars-soft);
+  --color-currency-ars-strong: var(--currency-ars-strong);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --shadow-card: var(--card-shadow);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }

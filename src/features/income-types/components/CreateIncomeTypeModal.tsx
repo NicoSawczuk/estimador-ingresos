@@ -1,6 +1,13 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
+import { PlusIcon } from "@/components/shared/icons";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Dialog, DialogActions, DialogTitle } from "@/components/ui/Dialog";
+import { Field } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { createIncomeType } from "../actions";
 import { CURRENCIES, type CreateIncomeTypeState } from "../types";
 
@@ -24,30 +31,32 @@ export function CreateIncomeTypeModal() {
 
   return (
     <>
-      <button
-        type="button"
-        className="self-start rounded bg-foreground px-4 py-2 text-background"
-        onClick={openDialog}
-      >
+      <Button icon={<PlusIcon />} onClick={openDialog}>
         Cargar tipo
-      </button>
+      </Button>
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby="new-income-type-title"
-        className="rounded p-6 backdrop:bg-black/40"
-      >
-        <h2 id="new-income-type-title" className="mb-4 text-xl font-semibold">
+      <Dialog ref={dialogRef} aria-labelledby="new-income-type-title">
+        <DialogTitle id="new-income-type-title">
           Nuevo tipo de ingreso
-        </h2>
+        </DialogTitle>
 
-        <CreateIncomeTypeForm key={formKey} onSuccess={closeDialog} />
-      </dialog>
+        <CreateIncomeTypeForm
+          key={formKey}
+          onSuccess={closeDialog}
+          onCancel={closeDialog}
+        />
+      </Dialog>
     </>
   );
 }
 
-function CreateIncomeTypeForm({ onSuccess }: { onSuccess: () => void }) {
+function CreateIncomeTypeForm({
+  onSuccess,
+  onCancel,
+}: {
+  onSuccess: () => void;
+  onCancel: () => void;
+}) {
   const [state, formAction, isPending] = useActionState(
     createIncomeType,
     initialState,
@@ -63,85 +72,71 @@ function CreateIncomeTypeForm({ onSuccess }: { onSuccess: () => void }) {
   }, [state, onSuccess]);
 
   return (
-    <form action={formAction} className="flex flex-col gap-3">
-      <label htmlFor="title">Título</label>
-      <input
-        id="title"
-        name="title"
-        value={title}
-        onChange={(event) => setTitle(event.target.value)}
-        aria-invalid={state.fieldErrors.title ? true : undefined}
-        aria-describedby={state.fieldErrors.title ? "title-error" : undefined}
-        className="rounded border px-3 py-2"
-      />
-      {state.fieldErrors.title && (
-        <p id="title-error" role="alert" className="text-sm text-red-600">
-          {state.fieldErrors.title}
-        </p>
-      )}
+    <form action={formAction} className="mt-4 flex flex-col gap-4">
+      <Field label="Título" htmlFor="title" error={state.fieldErrors.title}>
+        <Input
+          id="title"
+          name="title"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          invalid={Boolean(state.fieldErrors.title)}
+          aria-describedby={
+            state.fieldErrors.title ? "title-error" : undefined
+          }
+        />
+      </Field>
 
-      <label htmlFor="description">Descripción</label>
-      <input
-        id="description"
-        name="description"
-        value={description}
-        onChange={(event) => setDescription(event.target.value)}
-        aria-invalid={state.fieldErrors.description ? true : undefined}
-        aria-describedby={
-          state.fieldErrors.description ? "description-error" : undefined
-        }
-        className="rounded border px-3 py-2"
-      />
-      {state.fieldErrors.description && (
-        <p
-          id="description-error"
-          role="alert"
-          className="text-sm text-red-600"
+      <Field
+        label="Descripción"
+        htmlFor="description"
+        error={state.fieldErrors.description}
+      >
+        <Input
+          id="description"
+          name="description"
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          invalid={Boolean(state.fieldErrors.description)}
+          aria-describedby={
+            state.fieldErrors.description ? "description-error" : undefined
+          }
+        />
+      </Field>
+
+      <Field
+        label="Moneda"
+        htmlFor="currency"
+        error={state.fieldErrors.currency}
+      >
+        <Select
+          id="currency"
+          name="currency"
+          value={currency}
+          onChange={(event) => setCurrency(event.target.value)}
+          invalid={Boolean(state.fieldErrors.currency)}
+          aria-describedby={
+            state.fieldErrors.currency ? "currency-error" : undefined
+          }
         >
-          {state.fieldErrors.description}
-        </p>
-      )}
+          <option value="">Elegí una moneda</option>
+          {CURRENCIES.map((currencyOption) => (
+            <option key={currencyOption} value={currencyOption}>
+              {currencyOption}
+            </option>
+          ))}
+        </Select>
+      </Field>
 
-      <label htmlFor="currency">Moneda</label>
-      <select
-        id="currency"
-        name="currency"
-        value={currency}
-        onChange={(event) => setCurrency(event.target.value)}
-        aria-invalid={state.fieldErrors.currency ? true : undefined}
-        aria-describedby={
-          state.fieldErrors.currency ? "currency-error" : undefined
-        }
-        className="rounded border px-3 py-2"
-      >
-        <option value="" disabled>
-          Elegí una moneda
-        </option>
-        {CURRENCIES.map((currencyOption) => (
-          <option key={currencyOption} value={currencyOption}>
-            {currencyOption}
-          </option>
-        ))}
-      </select>
-      {state.fieldErrors.currency && (
-        <p id="currency-error" role="alert" className="text-sm text-red-600">
-          {state.fieldErrors.currency}
-        </p>
-      )}
+      {state.message && <Alert tone="danger">{state.message}</Alert>}
 
-      {state.message && (
-        <p role="alert" className="text-sm text-red-600">
-          {state.message}
-        </p>
-      )}
-
-      <button
-        type="submit"
-        disabled={isPending}
-        className="mt-2 rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
-      >
-        {isPending ? "Guardando..." : "Guardar"}
-      </button>
+      <DialogActions className="mt-2">
+        <Button variant="secondary" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={isPending}>
+          {isPending ? "Guardando..." : "Guardar"}
+        </Button>
+      </DialogActions>
     </form>
   );
 }

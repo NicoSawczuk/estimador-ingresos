@@ -1,4 +1,7 @@
 import { connection } from "next/server";
+import { CurrencyChip } from "@/components/ui/CurrencyChip";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ListCard, ListRow } from "@/components/ui/ListCard";
 import { listActiveIncomeTypes } from "../queries";
 import { DeleteIncomeTypeModal } from "./DeleteIncomeTypeModal";
 import { EditIncomeTypeModal } from "./EditIncomeTypeModal";
@@ -8,27 +11,39 @@ export async function IncomeTypeList() {
   const incomeTypes = await listActiveIncomeTypes();
 
   if (incomeTypes.length === 0) {
-    return <p>Todavía no cargaste tipos de ingreso.</p>;
+    return (
+      <EmptyState
+        title="Todavía no cargaste tipos de ingreso."
+        description="Usá «Cargar tipo» para crear el primero."
+      />
+    );
   }
 
   return (
-    <ul className="flex flex-col gap-3">
-      {incomeTypes.map((incomeType) => (
-        <li
+    <ListCard>
+      {incomeTypes.map((incomeType, index) => (
+        <ListRow
           key={incomeType.id}
-          className="flex items-start justify-between gap-4 rounded border p-4"
+          divided={index > 0}
+          className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
         >
-          <div>
-            <p className="font-medium">{incomeType.title}</p>
-            <p className="text-sm text-zinc-600">{incomeType.description}</p>
-            <p className="text-sm">{incomeType.currency}</p>
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-medium">{incomeType.title}</p>
+              <CurrencyChip currency={incomeType.currency} />
+            </div>
+            {incomeType.description && (
+              <p className="text-sm text-muted-foreground">
+                {incomeType.description}
+              </p>
+            )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
             <EditIncomeTypeModal incomeType={incomeType} />
             <DeleteIncomeTypeModal incomeType={incomeType} />
           </div>
-        </li>
+        </ListRow>
       ))}
-    </ul>
+    </ListCard>
   );
 }

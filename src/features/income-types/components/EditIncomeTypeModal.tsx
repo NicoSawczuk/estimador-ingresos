@@ -1,6 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { PencilIcon } from "@/components/shared/icons";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { CurrencyChip } from "@/components/ui/CurrencyChip";
+import { Dialog, DialogActions, DialogTitle } from "@/components/ui/Dialog";
+import { Field } from "@/components/ui/Field";
+import { Input } from "@/components/ui/Input";
 import { updateIncomeType } from "../actions";
 import type { CreateIncomeTypeState, IncomeType } from "../types";
 
@@ -34,70 +41,72 @@ export function EditIncomeTypeModal({
 
   return (
     <>
-      <button
-        type="button"
-        className="rounded border px-3 py-1.5 text-sm"
+      <Button
+        variant="secondary"
+        icon={<PencilIcon />}
         onClick={() => dialogRef.current?.showModal()}
       >
         Editar
-      </button>
+      </Button>
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={dialogTitleId}
-        className="rounded p-6 backdrop:bg-black/40"
-      >
-        <h2 id={dialogTitleId} className="mb-4 text-xl font-semibold">
-          Editar tipo de ingreso
-        </h2>
+      <Dialog ref={dialogRef} aria-labelledby={dialogTitleId}>
+        <DialogTitle id={dialogTitleId}>Editar tipo de ingreso</DialogTitle>
 
-        <form action={formAction} className="flex flex-col gap-3">
+        <form action={formAction} className="mt-4 flex flex-col gap-4">
           <input type="hidden" name="id" value={incomeType.id} />
 
-          <label htmlFor={titleId}>Título</label>
-          <input
-            id={titleId}
-            name="title"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            aria-invalid={state.fieldErrors.title ? true : undefined}
-            aria-describedby={
-              state.fieldErrors.title ? `${titleId}-error` : undefined
-            }
-            className="rounded border px-3 py-2"
-          />
-          {state.fieldErrors.title && (
-            <p
-              id={`${titleId}-error`}
-              role="alert"
-              className="text-sm text-red-600"
-            >
-              {state.fieldErrors.title}
-            </p>
-          )}
+          <Field label="Título" htmlFor={titleId} error={state.fieldErrors.title}>
+            <Input
+              id={titleId}
+              name="title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              invalid={Boolean(state.fieldErrors.title)}
+              aria-describedby={
+                state.fieldErrors.title ? `${titleId}-error` : undefined
+              }
+            />
+          </Field>
 
-          <label htmlFor={descriptionId}>Descripción</label>
-          <input
-            id={descriptionId}
-            name="description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className="rounded border px-3 py-2"
-          />
-
-          <p className="text-sm text-zinc-600">
-            Moneda: <span className="font-medium">{incomeType.currency}</span>
-          </p>
-
-          <button
-            type="submit"
-            disabled={isPending}
-            className="mt-2 rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+          <Field
+            label="Descripción"
+            htmlFor={descriptionId}
+            error={state.fieldErrors.description}
           >
-            {isPending ? "Guardando..." : "Guardar"}
-          </button>
+            <Input
+              id={descriptionId}
+              name="description"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              invalid={Boolean(state.fieldErrors.description)}
+              aria-describedby={
+                state.fieldErrors.description
+                  ? `${descriptionId}-error`
+                  : undefined
+              }
+            />
+          </Field>
+
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">Moneda</span>
+            <CurrencyChip currency={incomeType.currency} />
+          </div>
+
+          {state.message && <Alert tone="danger">{state.message}</Alert>}
+
+          <DialogActions className="mt-2">
+            <Button
+              variant="secondary"
+              onClick={() => dialogRef.current?.close()}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogActions>
         </form>
-      </dialog>
+      </Dialog>
     </>
   );
 }

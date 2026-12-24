@@ -1,6 +1,10 @@
 "use client";
 
 import { useActionState, useEffect, useRef } from "react";
+import { TrashIcon } from "@/components/shared/icons";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Dialog, DialogActions, DialogTitle } from "@/components/ui/Dialog";
 import { deleteIncomeType } from "../actions";
 import type { DeleteIncomeTypeState, IncomeType } from "../types";
 
@@ -28,53 +32,45 @@ export function DeleteIncomeTypeModal({
 
   return (
     <>
-      <button
-        type="button"
-        className="rounded border px-3 py-1.5 text-sm"
+      <Button
+        variant="destructive"
+        icon={<TrashIcon />}
         onClick={() => dialogRef.current?.showModal()}
       >
         Eliminar
-      </button>
+      </Button>
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={dialogTitleId}
-        className="rounded p-6 backdrop:bg-black/40"
-      >
-        <h2 id={dialogTitleId} className="mb-2 text-xl font-semibold">
+      <Dialog ref={dialogRef} aria-labelledby={dialogTitleId}>
+        <DialogTitle id={dialogTitleId}>
           Eliminar tipo de ingreso
-        </h2>
-        <p className="mb-4 text-sm text-zinc-600">
+        </DialogTitle>
+        <p className="mt-2 text-sm text-muted-foreground">
           ¿Seguro que querés eliminar este tipo de ingreso?
         </p>
 
-        <form action={formAction} className="flex flex-col gap-3">
+        <form action={formAction} className="mt-4 flex flex-col gap-4">
           <input type="hidden" name="id" value={incomeType.id} />
 
-          {state.message && (
-            <p role="alert" className="text-sm text-red-600">
-              {state.message}
-            </p>
-          )}
+          {state.message && <Alert tone="danger">{state.message}</Alert>}
 
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              className="rounded border px-4 py-2"
+          <DialogActions>
+            <Button
+              variant="secondary"
               onClick={() => dialogRef.current?.close()}
             >
               Cancelar
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="destructive"
+              icon={<TrashIcon />}
               disabled={isPending}
-              className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
             >
               {isPending ? "Eliminando..." : "Eliminar"}
-            </button>
-          </div>
+            </Button>
+          </DialogActions>
         </form>
-      </dialog>
+      </Dialog>
     </>
   );
 }

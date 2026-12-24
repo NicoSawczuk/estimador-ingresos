@@ -24,6 +24,7 @@ Do not create lengthy plans for trivial changes.
 - Reuse existing components and functions when appropriate.
 - Do not perform unrelated refactors.
 - Do not add dependencies without justification and user approval.
+- After changing dependencies in the Docker dev workflow, sync the container's isolated `node_modules` volume (it is not shared with the host): run `docker compose exec next npm install`, or recreate it with `docker compose up -d --build --force-recreate --renew-anon-volumes next`.
 - Do not change existing data, business rules, or contracts based on assumptions.
 - If an important business decision is missing, ask before proceeding.
 
