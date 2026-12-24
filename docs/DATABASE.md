@@ -1,0 +1,77 @@
+# Database
+
+## Technology
+
+- MongoDB 8.
+- Official MongoDB Node.js driver (`mongodb`).
+- Do not use Mongoose or add an ODM.
+- The database runs in the Docker environment defined by the project.
+
+## Connection
+
+- Centralize the connection in `src/lib/mongodb/connection.ts` (or preserve the equivalent location if it already exists).
+- Reuse the MongoDB client through a singleton/global cache pattern compatible with Next.js and Hot Module Replacement.
+- Do not create a new client for every query.
+- Read the URI and database name from private environment variables.
+- Validate required environment variables when initializing the connection.
+- Never expose credentials or the URI to the browser.
+- Do not create database connections during Client Component rendering.
+
+## Driver and types
+
+- Use `MongoClient`, `Db`, `Collection`, `ObjectId`, and types from the official package.
+- Define explicit document types for each collection.
+- Keep these shapes distinct when needed:
+  - MongoDB persisted document.
+  - Validated operation input.
+  - Serializable DTO sent to the UI.
+- Convert `_id` to a serializable representation when crossing the Server/Client boundary.
+- Validate received IDs before constructing an `ObjectId`.
+- Never accept arbitrary filters, pipelines, collection names, or MongoDB operators from the client.
+
+## Collections and domain
+
+Collections must reflect separate domain concepts:
+
+- Income types.
+- Incomes.
+- Categories.
+- Distributions (if the implementation models them as separate documents; keep the decision consistent with the actual schema).
+
+Distribution categories are global and independent of individual incomes.
+
+Do not invent field names, final collection names, indexes, or relationships without first inspecting the existing schema and project decisions. If a data-modeling decision has not been made, propose it before implementing it.
+
+## Soft deletion
+
+- The application must not use `deleteOne` or `deleteMany` to delete business data.
+- Use the soft-delete mechanism defined by the existing schema.
+- When an income type is soft-deleted, also soft-delete its associated incomes.
+- Normal queries must exclude soft-deleted records.
+- Administrative restore queries, if requested, must be explicit and separate from normal flows.
+- Do not assume restoration is safe without reviewing relationships and domain rules.
+
+## Persistence-related business rules
+
+- Currency belongs to the income type and is inherited by the income.
+- An income type's currency cannot be changed after creation.
+- An income with distributions cannot be edited.
+- The remaining unallocated balance must be represented by "Unassigned".
+- Operations that modify multiple documents or collections must be reviewed for consistency and atomicity. Do not assume MongoDB transactions are available without checking the server/replica-set configuration.
+- If atomicity cannot be guaranteed, explain the risk and propose a safe strategy before implementation.
+
+## Indexes
+
+- Add indexes only for identified real queries.
+- Document new indexes and their purpose.
+- Consider frequent filters by soft-delete state, income type, date, and relationships.
+- Do not add speculative indexes.
+- Avoid duplicate or equivalent indexes.
+
+## Dates and money
+
+- Define and follow one date-storage convention. Do not mix strings and `Date` values without an explicit decision.
+- Reporting periods are calendar months and calendar weeks; review timezone and period boundaries before implementing queries.
+- Do not use floating-point arithmetic for money without accounting for precision errors.
+- Define and document a consistent monetary representation before introducing calculations or aggregations.
+- Do not convert currencies: USD and ARS remain separate.

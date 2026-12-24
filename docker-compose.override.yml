@@ -1,15 +1,21 @@
-# Desarrollo: se carga automáticamente junto con docker-compose.yml.
-# No usar con -f explícito (para producción: docker compose -f docker-compose.yml up --build -d)
+# Development: loaded automatically together with docker-compose.yml.
+# Do not use with an explicit -f (for production: docker compose -f docker-compose.yml up --build -d)
 
 services:
+  # Exposed to the host so E2E tests (Playwright) can reset their own
+  # database (income-estimator-e2e) without touching development data.
+  mongo:
+    ports:
+      - "27017:27017"
+
   next:
     build:
       target: dev
     command: npm run dev
     restart: "no"
     volumes:
-      # Código en vivo desde la máquina; node_modules y .next quedan en
-      # volúmenes anónimos para no mezclar binarios Linux con Windows.
+      # Live code from the host machine; node_modules and .next live in
+      # anonymous volumes to avoid mixing Linux binaries with Windows ones.
       - .:/app
       - /app/node_modules
       - /app/.next

@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Genera .next/standalone para la imagen de producción en Docker
+  // Generates .next/standalone for the production Docker image
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,

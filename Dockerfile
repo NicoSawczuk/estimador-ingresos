@@ -1,22 +1,22 @@
 # syntax=docker/dockerfile:1
 
 # ---------------------------------------------------------------
-# Base: común a todos los stages
+# Base: common to all stages
 # ---------------------------------------------------------------
 FROM node:22-alpine AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # ---------------------------------------------------------------
-# deps: instala node_modules (capa cacheada por package-lock.json)
+# deps: installs node_modules (layer cached by package-lock.json)
 # ---------------------------------------------------------------
 FROM base AS deps
 COPY package.json package-lock.json ./
 RUN npm ci
 
 # ---------------------------------------------------------------
-# dev: fuente completa + node_modules, corre `next dev` con HMR.
-# En compose se monta el código por encima con bind mount.
+# dev: full source + node_modules, runs `next dev` with HMR.
+# In compose, the code is mounted on top via bind mount.
 # ---------------------------------------------------------------
 FROM base AS dev
 COPY --from=deps /app/node_modules ./node_modules
@@ -25,7 +25,7 @@ EXPOSE 3000
 CMD ["npm", "run", "dev"]
 
 # ---------------------------------------------------------------
-# build: compila el bundle de producción (output: standalone)
+# build: builds the production bundle (output: standalone)
 # ---------------------------------------------------------------
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
@@ -33,7 +33,7 @@ COPY . .
 RUN npm run build
 
 # ---------------------------------------------------------------
-# prod: imagen mínima solo con lo necesario para correr server.js
+# prod: minimal image with only what is needed to run server.js
 # ---------------------------------------------------------------
 FROM base AS prod
 ENV NODE_ENV=production

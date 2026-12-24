@@ -1,6 +1,6 @@
-# Archivo base = perfil producción.
-# Desarrollo: docker compose up            (usa también docker-compose.override.yml)
-# Producción: docker compose -f docker-compose.yml up --build -d
+# Base file = production profile.
+# Development: docker compose up            (also uses docker-compose.override.yml)
+# Production: docker compose -f docker-compose.yml up --build -d
 
 services:
   mongo:
@@ -36,7 +36,8 @@ services:
     ports:
       - "3000:3000"
     environment:
-      MONGODB_URI: mongodb://mongo:27017/estimador-ingresos
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: income-estimator
     depends_on:
       mongo:
         condition: service_healthy
