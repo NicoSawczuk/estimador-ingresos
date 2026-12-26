@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import Link from "next/link";
 import { CurrencyChip } from "@/components/ui/CurrencyChip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ListCard, ListRow } from "@/components/ui/ListCard";
@@ -29,7 +30,12 @@ export async function IncomeTypeList() {
         >
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-medium">{incomeType.title}</p>
+              <Link
+                href={`/income-types/${incomeType.id}`}
+                className="font-medium text-foreground hover:text-primary"
+              >
+                {incomeType.title}
+              </Link>
               <CurrencyChip currency={incomeType.currency} />
             </div>
             {incomeType.description && (

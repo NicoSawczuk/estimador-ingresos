@@ -70,7 +70,7 @@ Do not add dependencies based on personal preference. Before adding one, explain
 - Currency (`USD` or `ARS`) is selected when an income type is created. Incomes associated with that type inherit its currency.
 - No currency conversion is performed.
 - Incomes are individual, manually entered events; there is no automatic recurring generation.
-- Each income records an amount, reference date, and monthly or weekly frequency.
+- Each income records an amount, reference date, and a monthly, weekly, daily, or variable frequency.
 - An income can be distributed across categories by amount or percentage.
 - Any unallocated balance must remain represented by the **"Unassigned"** category.
 - Reporting periods are calendar month and calendar week.

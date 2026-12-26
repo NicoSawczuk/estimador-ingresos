@@ -1,0 +1,98 @@
+"use server";
+
+import "server-only";
+
+import { refresh } from "next/cache";
+import { ObjectId } from "mongodb";
+import { getDatabase } from "@/lib/mongodb/connection";
+import { INCOME_TYPES_COLLECTION, type IncomeTypeDocument } from "@/features/income-types/types";
+import { createIncomeSchema } from "./schemas";
+import { INCOMES_COLLECTION, type CreateIncomeState, type IncomeDocument } from "./types";
+
+export async function createIncome(
+  _previousState: CreateIncomeState,
+  formData: FormData,
+): Promise<CreateIncomeState> {
+  const validation = createIncomeSchema.safeParse({
+    incomeTypeId: formData.get("incomeTypeId"),
+    amount: formData.get("amount"),
+    date: formData.get("date"),
+    note: formData.get("note"),
+    frequency: formData.get("frequency"),
+  });
+
+  if (!validation.success) {
+    const fieldErrors: CreateIncomeState["fieldErrors"] = {};
+    for (const issue of validation.error.issues) {
+      const field = issue.path[0];
+      if (field === "amount" || field === "date" || field === "frequency") {
+        fieldErrors[field] ??= issue.message;
+      }
+    }
+    return {
+      status: "error",
+      fieldErrors,
+      frequency:
+        typeof formData.get("frequency") === "string"
+          ? formData.get("frequency")?.toString()
+          : undefined,
+    };
+  }
+
+  if (!ObjectId.isValid(validation.data.incomeTypeId)) {
+    return {
+      status: "error",
+      fieldErrors: {},
+      message: "El tipo de ingreso no existe.",
+    };
+  }
+
+  try {
+    const db = await getDatabase();
+    const incomeType = await db
+      .collection<IncomeTypeDocument>(INCOME_TYPES_COLLECTION)
+      .findOne({
+        _id: new ObjectId(validation.data.incomeTypeId),
+        deletedAt: null,
+      });
+
+    if (!incomeType) {
+      return {
+        status: "error",
+        fieldErrors: {},
+        message: "El tipo de ingreso no existe.",
+      };
+    }
+
+    const date = new Date(`${validation.data.date}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime())) {
+      return {
+        status: "error",
+        fieldErrors: { date: "La fecha no es válida" },
+      };
+    }
+
+    const document: IncomeDocument = {
+      _id: new ObjectId(),
+      incomeTypeId: incomeType._id,
+      amount: validation.data.amount,
+      date,
+      note: validation.data.note,
+      frequency: validation.data.frequency,
+      currency: incomeType.currency,
+      deletedAt: null,
+      createdAt: new Date(),
+    };
+    await db.collection<IncomeDocument>(INCOMES_COLLECTION).insertOne(document);
+  } catch (error: unknown) {
+    console.error("Failed to create income", error);
+    return {
+      status: "error",
+      fieldErrors: {},
+      message: "No se pudo guardar el ingreso. Intentá nuevamente.",
+    };
+  }
+
+  refresh();
+  return { status: "success", fieldErrors: {} };
+}

@@ -84,7 +84,7 @@ The **"Sin asignar"** category is never shown as another categorical color: use 
 - **Geist** for the whole interface.
 - **Geist Mono** with `tabular-nums` for amounts, currency codes, and any numeric column that should align vertically.
 - Scale in use: page title `text-3xl font-semibold tracking-tight`, section title `text-lg font-semibold tracking-tight`, dialog title `text-xl font-semibold tracking-tight`, body `text-base`, secondary text `text-sm text-muted-foreground`, labels `text-sm font-medium`, micro labels and helper text `text-xs`.
-- Currency examples: `$ 1.250.000,00` (ARS) and `US$ 1.250,00` (USD).
+- Currency examples: `ARS 1.250.000,00` (ARS) and `USD 1.250,00` (USD).
 
 ### Shape, elevation, and interaction
 
