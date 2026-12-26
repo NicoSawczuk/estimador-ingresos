@@ -70,7 +70,7 @@ Do not add dependencies based on personal preference. Before adding one, explain
 - Currency (`USD` or `ARS`) is selected when an income type is created. Incomes associated with that type inherit its currency.
 - No currency conversion is performed.
 - Incomes are individual, manually entered events; there is no automatic recurring generation.
-- Each income records an amount, reference date, and monthly or weekly frequency.
+- Each income records an amount, reference date, and a monthly, weekly, daily, or variable frequency.
 - An income can be distributed across categories by amount or percentage.
 - Any unallocated balance must remain represented by the **"Unassigned"** category.
 - Reporting periods are calendar month and calendar week.
@@ -80,6 +80,7 @@ Do not add dependencies based on personal preference. Before adding one, explain
 - The application must not physically delete business documents from MongoDB. Records are retained so they can be restored directly from the database.
 - An income can be edited (amount, date, and frequency) while it has no distributions.
 - Once an income has distributions, it cannot be edited; it can only be soft-deleted.
+- Soft-deleting an income also soft-deletes its associated distributions; distributions are never physically deleted.
 
 If a request appears to conflict with these rules, do not silently change them. Explain the conflict and ask for confirmation.
 

@@ -47,6 +47,7 @@ Do not invent field names, final collection names, indexes, or relationships wit
 - The application must not use `deleteOne` or `deleteMany` to delete business data.
 - Use the soft-delete mechanism defined by the existing schema.
 - When an income type is soft-deleted, also soft-delete its associated incomes.
+- When an income is soft-deleted, also soft-delete its associated distributions.
 - Normal queries must exclude soft-deleted records.
 - Administrative restore queries, if requested, must be explicit and separate from normal flows.
 - Do not assume restoration is safe without reviewing relationships and domain rules.

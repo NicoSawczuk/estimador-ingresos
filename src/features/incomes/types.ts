@@ -1,0 +1,49 @@
+import type { ObjectId } from "mongodb";
+import type { Currency } from "@/features/income-types/types";
+
+export const INCOMES_COLLECTION = "incomes";
+export const FREQUENCIES = ["monthly", "weekly", "daily", "variable"] as const;
+
+export type Frequency = (typeof FREQUENCIES)[number];
+
+export type Income = {
+  id: string;
+  amount: number;
+  date: string;
+  note: string;
+  frequency: Frequency;
+  currency: Currency;
+};
+
+export type IncomeDocument = {
+  _id: ObjectId;
+  incomeTypeId: ObjectId;
+  amount: number;
+  date: Date;
+  note: string;
+  frequency: Frequency;
+  currency: Currency;
+  deletedAt: Date | null;
+  createdAt: Date;
+};
+
+export type IncomeField = "amount" | "date" | "frequency";
+
+export type CreateIncomeState = {
+  status: "idle" | "success" | "error";
+  fieldErrors: Partial<Record<IncomeField, string>>;
+  message?: string;
+  frequency?: string;
+};
+
+export type UpdateIncomeState = {
+  status: "idle" | "success" | "error";
+  fieldErrors: Partial<Record<IncomeField, string>>;
+  message?: string;
+  frequency?: string;
+};
+
+export type DeleteIncomeState = {
+  status: "idle" | "success" | "error";
+  message?: string;
+};
