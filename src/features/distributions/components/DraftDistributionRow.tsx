@@ -29,8 +29,10 @@ export function DraftDistributionRow({
     createDistribution,
     initialState,
   );
+  const modeRef = useRef<HTMLSelectElement>(null);
   const categoryRef = useRef<HTMLSelectElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<"amount" | "percentage">("amount");
   const [categoryId, setCategoryId] = useState("");
   const [amount, setAmount] = useState("");
 
@@ -38,6 +40,9 @@ export function DraftDistributionRow({
     if (state.status === "success") {
       onSaved(keyId);
     } else if (state.status === "error") {
+      if (modeRef.current) {
+        modeRef.current.value = mode;
+      }
       if (categoryRef.current) {
         categoryRef.current.value = categoryId;
       }
@@ -45,10 +50,13 @@ export function DraftDistributionRow({
         amountRef.current.value = amount;
       }
     }
-  }, [state, keyId, categoryId, amount, onSaved]);
+  }, [state, keyId, mode, categoryId, amount, onSaved]);
 
+  const modeFieldId = `distribution-${keyId}-mode`;
   const categoryFieldId = `distribution-${keyId}-category`;
   const amountFieldId = `distribution-${keyId}-amount`;
+  const valueError =
+    mode === "amount" ? state.fieldErrors.amount : state.fieldErrors.percentage;
 
   return (
     <form
@@ -86,21 +94,45 @@ export function DraftDistributionRow({
         </Field>
 
         <Field
-          label="Monto"
+          label="Modo"
+          htmlFor={modeFieldId}
+          error={state.fieldErrors.mode}
+          className="sm:w-36"
+        >
+          <Select
+            ref={modeRef}
+            id={modeFieldId}
+            name="mode"
+            value={mode}
+            onChange={(event) =>
+              setMode(event.target.value as "amount" | "percentage")
+            }
+            invalid={Boolean(state.fieldErrors.mode)}
+            aria-describedby={
+              state.fieldErrors.mode ? `${modeFieldId}-error` : undefined
+            }
+          >
+            <option value="amount">Monto</option>
+            <option value="percentage">Porcentaje</option>
+          </Select>
+        </Field>
+
+        <Field
+          label={mode === "amount" ? "Monto" : "Porcentaje"}
           htmlFor={amountFieldId}
-          error={state.fieldErrors.amount}
+          error={valueError}
           className="sm:w-44"
         >
           <Input
             ref={amountRef}
             id={amountFieldId}
-            name="amount"
+            name={mode === "amount" ? "amount" : "percentage"}
             type="number"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
-            invalid={Boolean(state.fieldErrors.amount)}
+            invalid={Boolean(valueError)}
             aria-describedby={
-              state.fieldErrors.amount ? `${amountFieldId}-error` : undefined
+              valueError ? `${amountFieldId}-error` : undefined
             }
           />
         </Field>

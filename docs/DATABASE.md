@@ -36,7 +36,9 @@ Collections must reflect separate domain concepts:
 - Income types.
 - Incomes, with their distributions embedded (see below).
 - Categories.
-- Distributions are **embedded** in each income document as the `distributions` array of subdocuments (`_id`, `categoryId`, `amount`, `deletedAt`, `createdAt`); there is no separate `distributions` collection. This keeps every distribution mutation and the cascaded income soft-delete atomic within a single document, since MongoDB runs standalone without multi-document transactions.
+- Distributions are **embedded** in each income document as the `distributions` array of subdocuments (`_id`, `categoryId`, `mode`, `amount` or `percentage`, `deletedAt`, `createdAt`); there is no separate `distributions` collection. This keeps every distribution mutation and the cascaded income soft-delete atomic within a single document, since MongoDB runs standalone without multi-document transactions.
+- `mode` is `"amount"` or `"percentage"` (documents without `mode` are treated as amount). Amount items store `amount`; percentage items store `percentage` (up to two decimals) and no `amount`. Percentage amounts are derived from the income total at read time, truncated to cents so assigned never exceeds the total.
+- An income can have at most one active distribution per category; soft-deleted distributions do not block reusing the category.
 
 Distribution categories are global and independent of individual incomes. "Sin asignar" is a computed residual (income amount minus active distributions), never stored as a category or distribution.
 

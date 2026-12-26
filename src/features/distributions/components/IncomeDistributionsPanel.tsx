@@ -5,8 +5,9 @@ import { PlusIcon } from "@/components/shared/icons";
 import { CategoryDot } from "@/components/ui/CategoryDot";
 import { Button } from "@/components/ui/Button";
 import type { Category } from "@/features/categories/types";
-import { formatAmount } from "@/features/incomes/format";
+import { formatAmount, formatPercentage } from "@/features/incomes/format";
 import type { Income } from "@/features/incomes/types";
+import { toCents } from "../calculate";
 import { DraftDistributionRow } from "./DraftDistributionRow";
 import { SavedDistributionRow } from "./SavedDistributionRow";
 
@@ -22,11 +23,22 @@ export function IncomeDistributionsPanel({
   const nextDraftKey = useRef(0);
   const [draftKeys, setDraftKeys] = useState<number[]>([]);
 
-  const assigned = income.distributions.reduce(
-    (sum, distribution) => sum + distribution.amount,
+  const totalCents = toCents(income.amount);
+  const usedCategoryIds = Array.from(
+    new Set(income.distributions.map((distribution) => distribution.categoryId)),
+  );
+  const availableCategories = categories.filter(
+    (category) => !usedCategoryIds.includes(category.id),
+  );
+  const assignedCents = income.distributions.reduce(
+    (sum, distribution) => sum + toCents(distribution.amount),
     0,
   );
-  const unassigned = income.amount - assigned;
+  const unassignedCents = totalCents - assignedCents;
+  const assignedPercentage =
+    totalCents > 0 ? (assignedCents / totalCents) * 100 : 0;
+  const unassignedPercentage =
+    totalCents > 0 ? (unassignedCents / totalCents) * 100 : 0;
 
   function addDraft() {
     const key = nextDraftKey.current;
@@ -53,7 +65,8 @@ export function IncomeDistributionsPanel({
         <div className="flex flex-col gap-0.5">
           <dt className="text-xs text-muted-foreground">Asignado</dt>
           <dd className="font-mono text-sm font-medium tabular-nums">
-            {formatAmount(assigned, income.currency)}
+            {formatAmount(assignedCents / 100, income.currency)} (
+            {formatPercentage(assignedPercentage)})
           </dd>
         </div>
         <div className="flex flex-col gap-0.5">
@@ -62,7 +75,8 @@ export function IncomeDistributionsPanel({
             Sin asignar
           </dt>
           <dd className="font-mono text-sm font-medium tabular-nums">
-            {formatAmount(unassigned, income.currency)}
+            {formatAmount(unassignedCents / 100, income.currency)} (
+            {formatPercentage(unassignedPercentage)})
           </dd>
         </div>
       </dl>
@@ -78,6 +92,8 @@ export function IncomeDistributionsPanel({
               key={distribution.id}
               incomeId={income.id}
               currency={income.currency}
+              totalCents={totalCents}
+              usedCategoryIds={usedCategoryIds}
               distribution={distribution}
               categories={categories}
             />
@@ -90,7 +106,7 @@ export function IncomeDistributionsPanel({
           key={key}
           keyId={key}
           incomeId={income.id}
-          categories={categories}
+          categories={availableCategories}
           onSaved={removeDraft}
           onCancel={removeDraft}
         />
@@ -101,7 +117,7 @@ export function IncomeDistributionsPanel({
           variant="secondary"
           icon={<PlusIcon />}
           aria-label="+"
-          disabled={unassigned <= 0}
+          disabled={unassignedCents <= 0}
           onClick={addDraft}
         />
       </div>

@@ -1839,3 +1839,897 @@ test("soft-deletes an income's distributions when the income is soft-deleted", a
     await verifyClient.close();
   }
 });
+
+test("offers Monto and Porcentaje modes in the new item row with Monto selected by default", async ({
+  page,
+}) => {
+  const client = new MongoClient(E2E_DATABASE_URI);
+  await client.connect();
+  try {
+    await client
+      .db(E2E_DATABASE_NAME)
+      .collection("categories")
+      .insertOne({
+        name: "Alimentación",
+        color: "cat-1",
+        deletedAt: null,
+        createdAt: new Date("2026-12-20T10:00:00.000Z"),
+      });
+  } finally {
+    await client.close();
+  }
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("150000");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 150.000,00" });
+  await income.getByRole("button", { name: "Distribuir" }).click();
+  await income.getByRole("button", { name: "+" }).click();
+
+  const modeSelect = income.getByLabel("Modo");
+  await expect(modeSelect).toBeVisible();
+  await expect(modeSelect).toHaveValue("amount");
+  await expect(modeSelect.locator("option")).toHaveText([
+    "Monto",
+    "Porcentaje",
+  ]);
+  await expect(income.getByRole("spinbutton", { name: "Monto" })).toBeVisible();
+});
+
+test("saves percentage and amount distributions that coexist and shows computed amounts, percentages, and summary percentages", async ({
+  page,
+}) => {
+  const client = new MongoClient(E2E_DATABASE_URI);
+  let foodId: string;
+  let transportId: string;
+  await client.connect();
+  try {
+    const result = await client
+      .db(E2E_DATABASE_NAME)
+      .collection("categories")
+      .insertMany([
+        {
+          name: "Alimentación",
+          color: "cat-1",
+          deletedAt: null,
+          createdAt: new Date("2026-12-20T10:00:00.000Z"),
+        },
+        {
+          name: "Transporte",
+          color: "cat-2",
+          deletedAt: null,
+          createdAt: new Date("2026-12-21T10:00:00.000Z"),
+        },
+      ]);
+    foodId = result.insertedIds[0].toString();
+    transportId = result.insertedIds[1].toString();
+  } finally {
+    await client.close();
+  }
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("150000");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 150.000,00" });
+  await income.getByRole("button", { name: "Distribuir" }).click();
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Alimentación" });
+  await income.getByRole("spinbutton", { name: "Monto" }).fill("30000");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Transporte" });
+  await income.getByLabel("Modo").selectOption("percentage");
+  await income.getByRole("spinbutton", { name: "Porcentaje" }).fill("25");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  const savedList = income.getByRole("list", { name: "Distribuciones" });
+  await expect(savedList.getByRole("listitem")).toHaveCount(2);
+
+  const amountRow = savedList
+    .getByRole("listitem")
+    .filter({ hasText: "Alimentación" });
+  await expect(amountRow).toContainText("ARS 30.000,00");
+
+  const percentageRow = savedList
+    .getByRole("listitem")
+    .filter({ hasText: "Transporte" });
+  await expect(percentageRow).toContainText("25%");
+  await expect(percentageRow).toContainText("ARS 37.500,00");
+
+  const summary = income.locator("dl");
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("ARS 67.500,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("45%");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("ARS 82.500,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("55%");
+
+  const verifyClient = new MongoClient(E2E_DATABASE_URI);
+  await verifyClient.connect();
+  try {
+    const doc = await verifyClient
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes")
+      .findOne({ amount: 150000 });
+    expect(doc?.distributions).toHaveLength(2);
+
+    const storedAmount = doc?.distributions.find(
+      (distribution: { mode?: string }) => distribution.mode === "amount",
+    );
+    expect(storedAmount).toMatchObject({ amount: 30000 });
+    expect(storedAmount?.categoryId.toString()).toBe(foodId);
+
+    const storedPercentage = doc?.distributions.find(
+      (distribution: { mode?: string }) => distribution.mode === "percentage",
+    );
+    expect(storedPercentage).toMatchObject({ percentage: 25 });
+    expect(storedPercentage?.amount).toBeUndefined();
+    expect(storedPercentage?.categoryId.toString()).toBe(transportId);
+  } finally {
+    await verifyClient.close();
+  }
+});
+
+test("shows an error on the percentage item and saves nothing when the percentage is zero, negative, greater than 100, or exceeds the remaining unassigned", async ({
+  page,
+}) => {
+  const client = new MongoClient(E2E_DATABASE_URI);
+  await client.connect();
+  try {
+    await client
+      .db(E2E_DATABASE_NAME)
+      .collection("categories")
+      .insertMany([
+        {
+          name: "Alimentación",
+          color: "cat-1",
+          deletedAt: null,
+          createdAt: new Date("2026-12-20T10:00:00.000Z"),
+        },
+        {
+          name: "Transporte",
+          color: "cat-2",
+          deletedAt: null,
+          createdAt: new Date("2026-12-21T10:00:00.000Z"),
+        },
+      ]);
+  } finally {
+    await client.close();
+  }
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("150000");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 150.000,00" });
+  await income.getByRole("button", { name: "Distribuir" }).click();
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Alimentación" });
+  await income.getByRole("spinbutton", { name: "Monto" }).fill("100000");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Transporte" });
+  await income.getByLabel("Modo").selectOption("percentage");
+  const percentageInput = income.getByRole("spinbutton", {
+    name: "Porcentaje",
+  });
+  const saveButton = income.getByRole("button", { name: "Guardar" });
+
+  await percentageInput.fill("0");
+  await saveButton.click();
+  await expect(income.getByRole("alert")).toHaveText(
+    "El porcentaje debe ser mayor a cero",
+  );
+
+  await percentageInput.fill("-5");
+  await saveButton.click();
+  await expect(income.getByRole("alert")).toHaveText(
+    "El porcentaje debe ser mayor a cero",
+  );
+
+  await percentageInput.fill("101");
+  await saveButton.click();
+  await expect(income.getByRole("alert")).toHaveText(
+    "El porcentaje no puede superar el 100%",
+  );
+
+  await percentageInput.fill("50");
+  await saveButton.click();
+  await expect(income.getByRole("alert")).toHaveText(
+    "El monto calculado no puede superar lo sin asignar.",
+  );
+
+  await expect(income.getByLabel("Categoría")).toBeVisible();
+  const savedList = income.getByRole("list", { name: "Distribuciones" });
+  await expect(savedList.getByRole("listitem")).toHaveCount(1);
+  await expect(savedList).toContainText("ARS 100.000,00");
+  const summary = income.locator("dl");
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("ARS 100.000,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("ARS 50.000,00");
+
+  const verifyClient = new MongoClient(E2E_DATABASE_URI);
+  await verifyClient.connect();
+  try {
+    const doc = await verifyClient
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes")
+      .findOne({ amount: 150000 });
+    expect(doc?.distributions).toHaveLength(1);
+    expect(doc?.distributions[0]).toMatchObject({ mode: "amount" });
+    expect(doc?.distributions[0].amount).toBe(100000);
+  } finally {
+    await verifyClient.close();
+  }
+});
+
+test("floors computed percentage amounts to cents so assigned never exceeds the total and the difference stays Sin asignar", async ({
+  page,
+}) => {
+  const client = new MongoClient(E2E_DATABASE_URI);
+  await client.connect();
+  try {
+    await client
+      .db(E2E_DATABASE_NAME)
+      .collection("categories")
+      .insertMany([
+        {
+          name: "Alimentación",
+          color: "cat-1",
+          deletedAt: null,
+          createdAt: new Date("2026-12-20T10:00:00.000Z"),
+        },
+        {
+          name: "Transporte",
+          color: "cat-2",
+          deletedAt: null,
+          createdAt: new Date("2026-12-21T10:00:00.000Z"),
+        },
+      ]);
+  } finally {
+    await client.close();
+  }
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("100.01");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 100,01" });
+  await income.getByRole("button", { name: "Distribuir" }).click();
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Alimentación" });
+  await income.getByLabel("Modo").selectOption("percentage");
+  await income.getByRole("spinbutton", { name: "Porcentaje" }).fill("33.33");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Transporte" });
+  await income.getByLabel("Modo").selectOption("percentage");
+  await income.getByRole("spinbutton", { name: "Porcentaje" }).fill("66.67");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  const savedList = income.getByRole("list", { name: "Distribuciones" });
+  const foodRow = savedList
+    .getByRole("listitem")
+    .filter({ hasText: "Alimentación" });
+  await expect(foodRow).toContainText("33,33%");
+  await expect(foodRow).toContainText("ARS 33,33");
+
+  const transportRow = savedList
+    .getByRole("listitem")
+    .filter({ hasText: "Transporte" });
+  await expect(transportRow).toContainText("66,67%");
+  await expect(transportRow).toContainText("ARS 66,67");
+
+  const summary = income.locator("dl");
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("ARS 100,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("ARS 0,01");
+
+  const verifyClient = new MongoClient(E2E_DATABASE_URI);
+  await verifyClient.connect();
+  try {
+    const doc = await verifyClient
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes")
+      .findOne({ amount: 100.01 });
+    expect(doc?.distributions).toHaveLength(2);
+    for (const distribution of doc?.distributions ?? []) {
+      expect(distribution.mode).toBe("percentage");
+      expect(distribution.amount).toBeUndefined();
+    }
+    expect(doc?.distributions.map((d: { percentage: number }) => d.percentage)).toEqual(
+      [33.33, 66.67],
+    );
+  } finally {
+    await verifyClient.close();
+  }
+});
+
+test("edits a saved percentage distribution's category and percentage without changing its mode and recalculates the summary", async ({
+  page,
+}) => {
+  const client = new MongoClient(E2E_DATABASE_URI);
+  let entertainmentId: string;
+  await client.connect();
+  try {
+    const result = await client
+      .db(E2E_DATABASE_NAME)
+      .collection("categories")
+      .insertMany([
+        {
+          name: "Alimentación",
+          color: "cat-1",
+          deletedAt: null,
+          createdAt: new Date("2026-12-20T10:00:00.000Z"),
+        },
+        {
+          name: "Transporte",
+          color: "cat-2",
+          deletedAt: null,
+          createdAt: new Date("2026-12-21T10:00:00.000Z"),
+        },
+        {
+          name: "Ocio",
+          color: "cat-3",
+          deletedAt: null,
+          createdAt: new Date("2026-12-22T10:00:00.000Z"),
+        },
+      ]);
+    entertainmentId = result.insertedIds[2].toString();
+  } finally {
+    await client.close();
+  }
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("100000");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 100.000,00" });
+  await income.getByRole("button", { name: "Distribuir" }).click();
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Alimentación" });
+  await income.getByRole("spinbutton", { name: "Monto" }).fill("20000");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Transporte" });
+  await income.getByLabel("Modo").selectOption("percentage");
+  await income.getByRole("spinbutton", { name: "Porcentaje" }).fill("25");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  const savedList = income.getByRole("list", { name: "Distribuciones" });
+  const percentageRow = savedList
+    .getByRole("listitem")
+    .filter({ hasText: "Transporte" });
+  await expect(percentageRow).toContainText("25%");
+  await expect(percentageRow).toContainText("ARS 25.000,00");
+
+  await percentageRow.getByRole("button", { name: "Editar" }).click();
+  await expect(percentageRow.getByLabel("Modo")).toHaveCount(0);
+  await expect(percentageRow.getByLabel("Porcentaje")).toBeVisible();
+  await expect(percentageRow.getByLabel("Porcentaje")).toHaveValue("25");
+
+  await percentageRow
+    .getByLabel("Categoría")
+    .selectOption({ label: "Ocio" });
+  await percentageRow.getByLabel("Porcentaje").fill("50");
+  await percentageRow.getByRole("button", { name: "Guardar" }).click();
+  await expect(percentageRow.getByLabel("Porcentaje")).toHaveCount(0);
+
+  const editedRow = savedList
+    .getByRole("listitem")
+    .filter({ hasText: "Ocio" });
+  await expect(editedRow).toContainText("50%");
+  await expect(editedRow).toContainText("ARS 50.000,00");
+
+  const summary = income.locator("dl");
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("ARS 70.000,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("70%");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("ARS 30.000,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("30%");
+
+  const verifyClient = new MongoClient(E2E_DATABASE_URI);
+  await verifyClient.connect();
+  try {
+    const doc = await verifyClient
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes")
+      .findOne({ amount: 100000 });
+    const edited = doc?.distributions.find(
+      (distribution: { mode?: string }) => distribution.mode === "percentage",
+    );
+    expect(edited).toMatchObject({ mode: "percentage", percentage: 50 });
+    expect(edited?.amount).toBeUndefined();
+    expect(edited?.categoryId.toString()).toBe(entertainmentId);
+  } finally {
+    await verifyClient.close();
+  }
+});
+
+test("removes amount and percentage distributions and updates the summary amounts and percentages", async ({
+  page,
+}) => {
+  const client = new MongoClient(E2E_DATABASE_URI);
+  await client.connect();
+  try {
+    await client
+      .db(E2E_DATABASE_NAME)
+      .collection("categories")
+      .insertMany([
+        {
+          name: "Alimentación",
+          color: "cat-1",
+          deletedAt: null,
+          createdAt: new Date("2026-12-20T10:00:00.000Z"),
+        },
+        {
+          name: "Transporte",
+          color: "cat-2",
+          deletedAt: null,
+          createdAt: new Date("2026-12-21T10:00:00.000Z"),
+        },
+      ]);
+  } finally {
+    await client.close();
+  }
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("100000");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 100.000,00" });
+  await income.getByRole("button", { name: "Distribuir" }).click();
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Alimentación" });
+  await income.getByRole("spinbutton", { name: "Monto" }).fill("20000");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Transporte" });
+  await income.getByLabel("Modo").selectOption("percentage");
+  await income.getByRole("spinbutton", { name: "Porcentaje" }).fill("25");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  const savedList = income.getByRole("list", { name: "Distribuciones" });
+  const summary = income.locator("dl");
+  await expect(savedList.getByRole("listitem")).toHaveCount(2);
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("ARS 45.000,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("45%");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("ARS 55.000,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("55%");
+
+  const percentageRow = savedList
+    .getByRole("listitem")
+    .filter({ hasText: "Transporte" });
+  await percentageRow.getByRole("button", { name: "Quitar" }).click();
+  const confirmDialog = page.getByRole("dialog", {
+    name: "Quitar distribución",
+  });
+  await expect(confirmDialog).toBeVisible();
+  await confirmDialog.getByRole("button", { name: "Quitar" }).click();
+  await expect(confirmDialog).toBeHidden();
+
+  await expect(savedList.getByRole("listitem")).toHaveCount(1);
+  await expect(savedList).not.toContainText("Transporte");
+  await expect(savedList).toContainText("ARS 20.000,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("ARS 20.000,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("20%");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("ARS 80.000,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("80%");
+
+  const amountRow = savedList
+    .getByRole("listitem")
+    .filter({ hasText: "Alimentación" });
+  await amountRow.getByRole("button", { name: "Quitar" }).click();
+  await expect(confirmDialog).toBeVisible();
+  await confirmDialog.getByRole("button", { name: "Quitar" }).click();
+  await expect(confirmDialog).toBeHidden();
+
+  await expect(
+    income.getByRole("list", { name: "Distribuciones" }),
+  ).toHaveCount(0);
+  await expect(
+    income.getByText("Todavía no hay distribuciones para este ingreso."),
+  ).toBeVisible();
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("ARS 0,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Asignado" }),
+  ).toContainText("0%");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("ARS 100.000,00");
+  await expect(
+    summary.locator("div").filter({ hasText: "Sin asignar" }),
+  ).toContainText("100%");
+
+  const verifyClient = new MongoClient(E2E_DATABASE_URI);
+  await verifyClient.connect();
+  try {
+    const doc = await verifyClient
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes")
+      .findOne({ amount: 100000 });
+    expect(doc?.distributions).toHaveLength(2);
+    for (const distribution of doc?.distributions ?? []) {
+      expect(distribution.deletedAt).toBeInstanceOf(Date);
+    }
+    const removedPercentage = doc?.distributions.find(
+      (distribution: { mode?: string }) => distribution.mode === "percentage",
+    );
+    expect(removedPercentage).toMatchObject({ percentage: 25 });
+    expect(removedPercentage?.amount).toBeUndefined();
+    const removedAmount = doc?.distributions.find(
+      (distribution: { mode?: string }) => distribution.mode === "amount",
+    );
+    expect(removedAmount).toMatchObject({ amount: 20000 });
+  } finally {
+    await verifyClient.close();
+  }
+});
+
+test("shows the equivalent percentage for amount-based distributions", async ({
+  page,
+}) => {
+  const client = new MongoClient(E2E_DATABASE_URI);
+  await client.connect();
+  try {
+    await client
+      .db(E2E_DATABASE_NAME)
+      .collection("categories")
+      .insertOne({
+        name: "Alimentación",
+        color: "cat-1",
+        deletedAt: null,
+        createdAt: new Date("2026-12-20T10:00:00.000Z"),
+      });
+  } finally {
+    await client.close();
+  }
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("200000");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 200.000,00" });
+  await income.getByRole("button", { name: "Distribuir" }).click();
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Alimentación" });
+  await income.getByRole("spinbutton", { name: "Monto" }).fill("50000");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  const row = income
+    .getByRole("list", { name: "Distribuciones" })
+    .getByRole("listitem")
+    .filter({ hasText: "Alimentación" });
+  await expect(row).toContainText("25%");
+  await expect(row).toContainText("ARS 50.000,00");
+
+  await row.getByRole("button", { name: "Editar" }).click();
+  await row.getByLabel("Monto").fill("60000");
+  await row.getByRole("button", { name: "Guardar" }).click();
+  await expect(row.getByLabel("Monto")).toHaveCount(0);
+
+  await expect(row).toContainText("30%");
+  await expect(row).toContainText("ARS 60.000,00");
+});
+
+test("hides categories with an active distribution from selectors and rejects duplicate categories on the server", async ({
+  page,
+}) => {
+  const client = new MongoClient(E2E_DATABASE_URI);
+  let transportId: string;
+  await client.connect();
+  try {
+    const result = await client
+      .db(E2E_DATABASE_NAME)
+      .collection("categories")
+      .insertMany([
+        {
+          name: "Alimentación",
+          color: "cat-1",
+          deletedAt: null,
+          createdAt: new Date("2026-12-20T10:00:00.000Z"),
+        },
+        {
+          name: "Transporte",
+          color: "cat-2",
+          deletedAt: null,
+          createdAt: new Date("2026-12-21T10:00:00.000Z"),
+        },
+        {
+          name: "Ocio",
+          color: "cat-3",
+          deletedAt: null,
+          createdAt: new Date("2026-12-22T10:00:00.000Z"),
+        },
+      ]);
+    transportId = result.insertedIds[1].toString();
+  } finally {
+    await client.close();
+  }
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("100000");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 100.000,00" });
+  await income.getByRole("button", { name: "Distribuir" }).click();
+
+  await income.getByRole("button", { name: "+" }).click();
+  await income.getByLabel("Categoría").selectOption({ label: "Alimentación" });
+  await income.getByRole("spinbutton", { name: "Monto" }).fill("20000");
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByLabel("Categoría")).toHaveCount(0);
+
+  await income.getByRole("button", { name: "+" }).click();
+  await expect(
+    income.getByLabel("Categoría").locator("option"),
+  ).toHaveText(["Elegí una categoría", "Transporte", "Ocio"]);
+  await income.getByLabel("Categoría").selectOption({ label: "Transporte" });
+  await income.getByRole("spinbutton", { name: "Monto" }).fill("10000");
+
+  const fixtureClient = new MongoClient(E2E_DATABASE_URI);
+  await fixtureClient.connect();
+  try {
+    const incomes = fixtureClient
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes");
+    const doc = await incomes.findOne({ amount: 100000 });
+    const existing = (doc?.distributions ?? []) as unknown[];
+    await incomes.updateOne(
+      { _id: doc?._id },
+      {
+        $set: {
+          distributions: [
+            ...existing,
+            {
+              _id: new ObjectId(),
+              categoryId: new ObjectId(transportId),
+              mode: "percentage",
+              percentage: 25,
+              deletedAt: null,
+              createdAt: new Date("2026-12-25T10:00:00.000Z"),
+            },
+          ],
+        },
+      },
+    );
+  } finally {
+    await fixtureClient.close();
+  }
+
+  await income.getByRole("button", { name: "Guardar" }).click();
+  await expect(income.getByRole("alert")).toHaveText(
+    "Ya hay una distribución para esa categoría.",
+  );
+  await expect(income.getByLabel("Categoría")).toBeVisible();
+
+  const verifyClient = new MongoClient(E2E_DATABASE_URI);
+  await verifyClient.connect();
+  try {
+    const doc = await verifyClient
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes")
+      .findOne({ amount: 100000 });
+    expect(doc?.distributions).toHaveLength(2);
+  } finally {
+    await verifyClient.close();
+  }
+
+  await page.reload();
+  const reloadedIncome = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 100.000,00" });
+  await reloadedIncome.getByRole("button", { name: "Distribuir" }).click();
+  const amountRow = reloadedIncome
+    .getByRole("list", { name: "Distribuciones" })
+    .getByRole("listitem")
+    .filter({ hasText: "Alimentación" });
+  await amountRow.getByRole("button", { name: "Editar" }).click();
+  await expect(amountRow.getByLabel("Categoría").locator("option")).toHaveText(
+    ["Alimentación", "Ocio"],
+  );
+});

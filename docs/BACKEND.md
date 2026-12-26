@@ -47,7 +47,7 @@ Always respect the decisions in `AGENTS.md`, especially:
 - Currency is selected on the income type and is immutable afterward.
 - No USD/ARS conversion.
 - Incomes are manually entered individual events, with no automatic recurrence.
-- Distribution can be by amount or percentage.
+- Distribution can be by amount or percentage, with each active distribution using a distinct category.
 - Remaining balance belongs to "Unassigned".
 - Soft-deleting an income type also soft-deletes its incomes.
 - Soft-deleting an income also soft-deletes its associated distributions.

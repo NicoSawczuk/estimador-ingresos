@@ -71,7 +71,7 @@ Do not add dependencies based on personal preference. Before adding one, explain
 - No currency conversion is performed.
 - Incomes are individual, manually entered events; there is no automatic recurring generation.
 - Each income records an amount, reference date, and a monthly, weekly, daily, or variable frequency.
-- An income can be distributed across categories by amount or percentage.
+- An income can be distributed across categories by amount or percentage. Each active distribution must use a distinct category, and saved rows always show the equivalent percentage.
 - Any unallocated balance must remain represented by the **"Unassigned"** category ("Sin asignar" in the UI). It is a computed residual (income amount minus active distributions), never stored as a category document or distribution.
 - Reporting periods are calendar month and calendar week.
 - Income types can only be edited in their title and description. Currency cannot be changed after creation.
