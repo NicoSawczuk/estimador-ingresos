@@ -34,11 +34,11 @@
 Collections must reflect separate domain concepts:
 
 - Income types.
-- Incomes.
+- Incomes, with their distributions embedded (see below).
 - Categories.
-- Distributions (if the implementation models them as separate documents; keep the decision consistent with the actual schema).
+- Distributions are **embedded** in each income document as the `distributions` array of subdocuments (`_id`, `categoryId`, `amount`, `deletedAt`, `createdAt`); there is no separate `distributions` collection. This keeps every distribution mutation and the cascaded income soft-delete atomic within a single document, since MongoDB runs standalone without multi-document transactions.
 
-Distribution categories are global and independent of individual incomes.
+Distribution categories are global and independent of individual incomes. "Sin asignar" is a computed residual (income amount minus active distributions), never stored as a category or distribution.
 
 Do not invent field names, final collection names, indexes, or relationships without first inspecting the existing schema and project decisions. If a data-modeling decision has not been made, propose it before implementing it.
 
@@ -47,8 +47,9 @@ Do not invent field names, final collection names, indexes, or relationships wit
 - The application must not use `deleteOne` or `deleteMany` to delete business data.
 - Use the soft-delete mechanism defined by the existing schema.
 - When an income type is soft-deleted, also soft-delete its associated incomes.
-- When an income is soft-deleted, also soft-delete its associated distributions.
-- Normal queries must exclude soft-deleted records.
+- When an income is soft-deleted, also soft-delete its associated distributions. For embedded distributions, set their `deletedAt` in the same single-document update as the income; never pull them from the array or physically delete them.
+- Soft-deleting one embedded distribution only sets its `deletedAt`; it remains in the array.
+- Normal queries must exclude soft-deleted records (and soft-deleted embedded distributions).
 - Administrative restore queries, if requested, must be explicit and separate from normal flows.
 - Do not assume restoration is safe without reviewing relationships and domain rules.
 
