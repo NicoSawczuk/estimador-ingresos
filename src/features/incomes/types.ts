@@ -6,6 +6,20 @@ export const FREQUENCIES = ["monthly", "weekly", "daily", "variable"] as const;
 
 export type Frequency = (typeof FREQUENCIES)[number];
 
+export type Distribution = {
+  id: string;
+  categoryId: string;
+  amount: number;
+};
+
+export type DistributionDocument = {
+  _id: ObjectId;
+  categoryId: ObjectId;
+  amount: number;
+  deletedAt: Date | null;
+  createdAt: Date;
+};
+
 export type Income = {
   id: string;
   amount: number;
@@ -13,6 +27,7 @@ export type Income = {
   note: string;
   frequency: Frequency;
   currency: Currency;
+  distributions: Distribution[];
 };
 
 export type IncomeDocument = {
@@ -23,6 +38,7 @@ export type IncomeDocument = {
   note: string;
   frequency: Frequency;
   currency: Currency;
+  distributions: DistributionDocument[];
   deletedAt: Date | null;
   createdAt: Date;
 };

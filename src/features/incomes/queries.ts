@@ -32,5 +32,12 @@ export async function listActiveIncomesByTypeId(
     note: document.note ?? "",
     frequency: document.frequency,
     currency: document.currency,
+    distributions: (document.distributions ?? [])
+      .filter((distribution) => distribution.deletedAt === null)
+      .map((distribution) => ({
+        id: distribution._id.toString(),
+        categoryId: distribution.categoryId.toString(),
+        amount: distribution.amount,
+      })),
   }));
 }

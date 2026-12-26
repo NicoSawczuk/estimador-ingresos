@@ -86,6 +86,7 @@ export async function createIncome(
       note: validation.data.note,
       frequency: validation.data.frequency,
       currency: incomeType.currency,
+      distributions: [],
       deletedAt: null,
       createdAt: new Date(),
     };
@@ -124,6 +125,7 @@ export async function deleteIncome(
 
   try {
     const db = await getDatabase();
+    const deletedAt = new Date();
     const result = await db
       .collection<IncomeDocument>(INCOMES_COLLECTION)
       .updateOne(
@@ -132,7 +134,15 @@ export async function deleteIncome(
           incomeTypeId: new ObjectId(rawIncomeTypeId),
           deletedAt: null,
         },
-        { $set: { deletedAt: new Date() } },
+        {
+          $set: {
+            deletedAt,
+            "distributions.$[distribution].deletedAt": deletedAt,
+          },
+        },
+        {
+          arrayFilters: [{ "distribution.deletedAt": null }],
+        },
       );
 
     if (result.matchedCount === 0) {
@@ -214,6 +224,7 @@ export async function updateIncome(
           _id: new ObjectId(rawIncomeId),
           incomeTypeId: new ObjectId(rawIncomeTypeId),
           deletedAt: null,
+          distributions: { $not: { $elemMatch: { deletedAt: null } } },
         },
         {
           $set: {
@@ -225,6 +236,22 @@ export async function updateIncome(
       );
 
     if (result.matchedCount === 0) {
+      const income = await db
+        .collection<IncomeDocument>(INCOMES_COLLECTION)
+        .findOne({
+          _id: new ObjectId(rawIncomeId),
+          incomeTypeId: new ObjectId(rawIncomeTypeId),
+          deletedAt: null,
+        });
+
+      if (income) {
+        return {
+          status: "error",
+          fieldErrors: {},
+          message: "No se puede editar un ingreso que ya tiene distribuciones.",
+        };
+      }
+
       return {
         status: "error",
         fieldErrors: {},
