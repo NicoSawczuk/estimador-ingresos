@@ -6,8 +6,13 @@ import { refresh } from "next/cache";
 import { ObjectId } from "mongodb";
 import { getDatabase } from "@/lib/mongodb/connection";
 import { INCOME_TYPES_COLLECTION, type IncomeTypeDocument } from "@/features/income-types/types";
-import { createIncomeSchema } from "./schemas";
-import { INCOMES_COLLECTION, type CreateIncomeState, type IncomeDocument } from "./types";
+import { createIncomeSchema, updateIncomeSchema } from "./schemas";
+import {
+  INCOMES_COLLECTION,
+  type CreateIncomeState,
+  type IncomeDocument,
+  type UpdateIncomeState,
+} from "./types";
 
 export async function createIncome(
   _previousState: CreateIncomeState,
@@ -86,6 +91,97 @@ export async function createIncome(
     await db.collection<IncomeDocument>(INCOMES_COLLECTION).insertOne(document);
   } catch (error: unknown) {
     console.error("Failed to create income", error);
+    return {
+      status: "error",
+      fieldErrors: {},
+      message: "No se pudo guardar el ingreso. Intentá nuevamente.",
+    };
+  }
+
+  refresh();
+  return { status: "success", fieldErrors: {} };
+}
+
+export async function updateIncome(
+  _previousState: UpdateIncomeState,
+  formData: FormData,
+): Promise<UpdateIncomeState> {
+  const rawIncomeId = formData.get("incomeId");
+  const rawIncomeTypeId = formData.get("incomeTypeId");
+
+  const validation = updateIncomeSchema.safeParse({
+    amount: formData.get("amount"),
+    date: formData.get("date"),
+    frequency: formData.get("frequency"),
+  });
+
+  if (!validation.success) {
+    const fieldErrors: UpdateIncomeState["fieldErrors"] = {};
+    for (const issue of validation.error.issues) {
+      const field = issue.path[0];
+      if (field === "amount" || field === "date" || field === "frequency") {
+        fieldErrors[field] ??= issue.message;
+      }
+    }
+    return {
+      status: "error",
+      fieldErrors,
+      frequency:
+        typeof formData.get("frequency") === "string"
+          ? formData.get("frequency")?.toString()
+          : undefined,
+    };
+  }
+
+  if (
+    typeof rawIncomeId !== "string" ||
+    !ObjectId.isValid(rawIncomeId) ||
+    typeof rawIncomeTypeId !== "string" ||
+    !ObjectId.isValid(rawIncomeTypeId)
+  ) {
+    return {
+      status: "error",
+      fieldErrors: {},
+      message: "El ingreso no existe o ya fue eliminado.",
+    };
+  }
+
+  const date = new Date(`${validation.data.date}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) {
+    return {
+      status: "error",
+      fieldErrors: { date: "La fecha no es válida" },
+    };
+  }
+
+  try {
+    const db = await getDatabase();
+    const result = await db
+      .collection<IncomeDocument>(INCOMES_COLLECTION)
+      .updateOne(
+        {
+          _id: new ObjectId(rawIncomeId),
+          incomeTypeId: new ObjectId(rawIncomeTypeId),
+          deletedAt: null,
+        },
+        {
+          $set: {
+            amount: validation.data.amount,
+            date,
+            frequency: validation.data.frequency,
+          },
+        },
+      );
+
+    if (result.matchedCount === 0) {
+      return {
+        status: "error",
+        fieldErrors: {},
+        message: "El ingreso no existe o ya fue eliminado.",
+      };
+    }
+  } catch (error: unknown) {
+    console.error("Failed to update income", error);
     return {
       status: "error",
       fieldErrors: {},

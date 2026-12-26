@@ -35,3 +35,10 @@ export type CreateIncomeState = {
   message?: string;
   frequency?: string;
 };
+
+export type UpdateIncomeState = {
+  status: "idle" | "success" | "error";
+  fieldErrors: Partial<Record<IncomeField, string>>;
+  message?: string;
+  frequency?: string;
+};

@@ -234,6 +234,210 @@ test("supports daily and variable income frequencies", async ({ page }) => {
   }
 });
 
+test("opens the edit income dialog with the current values prefilled", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("USD");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("1250");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("weekly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "USD 1.250,00" });
+  await income.getByRole("button", { name: "Editar" }).click();
+
+  const editModal = page.getByRole("dialog", { name: "Editar ingreso" });
+  await expect(editModal).toBeVisible();
+  await expect(editModal.getByLabel("Monto")).toHaveValue("1250");
+  await expect(editModal.getByLabel("Fecha")).toHaveValue("2026-12-24");
+  await expect(editModal.getByLabel("Frecuencia")).toHaveValue("weekly");
+});
+
+test("edits an income and updates the list, note and accumulated total", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+
+  for (const income of [
+    {
+      amount: "150000",
+      date: "2026-12-24",
+      frequency: "monthly",
+      note: "Ajuste",
+    },
+    {
+      amount: "50000",
+      date: "2026-12-20",
+      frequency: "weekly",
+      note: "",
+    },
+  ]) {
+    await page.getByRole("button", { name: "Cargar ingreso" }).click();
+    const createIncomeModal = page.getByRole("dialog", {
+      name: "Nuevo ingreso",
+    });
+    await createIncomeModal.getByLabel("Monto").fill(income.amount);
+    await createIncomeModal.getByLabel("Fecha").fill(income.date);
+    await createIncomeModal
+      .getByLabel("Frecuencia")
+      .selectOption(income.frequency);
+    if (income.note) {
+      await createIncomeModal.getByLabel("Nota").fill(income.note);
+    }
+    await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+    await expect(createIncomeModal).toBeHidden();
+  }
+
+  await expect(
+    page.getByText("ARS 200.000,00", { exact: true }),
+  ).toBeVisible();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 150.000,00" });
+  await income.getByRole("button", { name: "Editar" }).click();
+
+  const editModal = page.getByRole("dialog", { name: "Editar ingreso" });
+  await editModal.getByLabel("Monto").fill("200000");
+  await editModal.getByLabel("Fecha").fill("2026-12-31");
+  await editModal.getByLabel("Frecuencia").selectOption("daily");
+  await editModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(editModal).toBeHidden();
+
+  const updatedIncome = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 200.000,00" });
+  await expect(updatedIncome).toContainText("31/12/2026");
+  await expect(updatedIncome).toContainText("Diaria");
+  await expect(updatedIncome).toContainText("Ajuste");
+  await expect(
+    page.getByText("ARS 250.000,00", { exact: true }),
+  ).toBeVisible();
+});
+
+test("keeps currency and income type read-only when editing an income", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("USD");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("1250");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "USD 1.250,00" });
+  await income.getByRole("button", { name: "Editar" }).click();
+
+  const editModal = page.getByRole("dialog", { name: "Editar ingreso" });
+  await expect(editModal.getByLabel("Moneda")).toHaveCount(0);
+  await expect(editModal.getByLabel("Tipo de ingreso")).toHaveCount(0);
+  await expect(editModal.getByRole("combobox")).toHaveCount(1);
+
+  await editModal.getByLabel("Monto").fill("1300");
+  await editModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(editModal).toBeHidden();
+
+  const updatedIncome = page
+    .getByRole("listitem")
+    .filter({ hasText: "USD 1.300,00" });
+  await expect(updatedIncome).toHaveCount(1);
+  await expect(updatedIncome).not.toContainText("ARS");
+  await expect(
+    page.getByRole("main").getByText("USD", { exact: true }),
+  ).toBeVisible();
+});
+
+test("shows validation errors and preserves values when editing an income with invalid data", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("USD");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("1250");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "USD 1.250,00" });
+  await income.getByRole("button", { name: "Editar" }).click();
+
+  const editModal = page.getByRole("dialog", { name: "Editar ingreso" });
+  await editModal.getByLabel("Monto").fill("0");
+  await editModal.getByLabel("Fecha").fill("2026-12-31");
+  await editModal.getByLabel("Frecuencia").selectOption("variable");
+  await editModal.getByRole("button", { name: "Guardar" }).click();
+
+  await expect(editModal.getByRole("alert")).toHaveText(
+    "El monto debe ser mayor a cero",
+  );
+  await expect(editModal).toBeVisible();
+  await expect(editModal.getByLabel("Monto")).toHaveValue("0");
+  await expect(editModal.getByLabel("Fecha")).toHaveValue("2026-12-31");
+  await expect(editModal.getByLabel("Frecuencia")).toHaveValue("variable");
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "USD 1.250,00" }),
+  ).toContainText("Mensual");
+});
+
 test("creates an income type and shows it in the list", async ({ page }) => {
   await page.goto("/");
 

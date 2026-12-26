@@ -8,6 +8,7 @@ import { ListCard, ListRow } from "@/components/ui/ListCard";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CreateIncomeModal } from "@/features/incomes/components/CreateIncomeModal";
+import { EditIncomeModal } from "@/features/incomes/components/EditIncomeModal";
 import { listActiveIncomesByTypeId } from "@/features/incomes/queries";
 import type { Income } from "@/features/incomes/types";
 import { getActiveIncomeTypeById } from "@/features/income-types/queries";
@@ -109,10 +110,16 @@ async function IncomeTypeContent({
                     </p>
                   )}
                 </div>
-                <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                  <span>{income.date.split("-").reverse().join("/")}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{frequencyLabel[income.frequency]}</span>
+                <div className="flex shrink-0 items-center gap-3">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>{income.date.split("-").reverse().join("/")}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{frequencyLabel[income.frequency]}</span>
+                  </div>
+                  <EditIncomeModal
+                    income={income}
+                    incomeTypeId={incomeType.id}
+                  />
                 </div>
               </ListRow>
             ))}
