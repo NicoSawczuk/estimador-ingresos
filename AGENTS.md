@@ -80,6 +80,7 @@ Do not add dependencies based on personal preference. Before adding one, explain
 - The application must not physically delete business documents from MongoDB. Records are retained so they can be restored directly from the database.
 - An income can be edited (amount, date, and frequency) while it has no distributions.
 - Once an income has distributions, it cannot be edited; it can only be soft-deleted.
+- Soft-deleting an income also soft-deletes its associated distributions; distributions are never physically deleted.
 
 If a request appears to conflict with these rules, do not silently change them. Explain the conflict and ask for confirmation.
 

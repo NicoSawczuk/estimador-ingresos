@@ -50,6 +50,7 @@ Always respect the decisions in `AGENTS.md`, especially:
 - Distribution can be by amount or percentage.
 - Remaining balance belongs to "Unassigned".
 - Soft-deleting an income type also soft-deletes its incomes.
+- Soft-deleting an income also soft-deletes its associated distributions.
 - An income can only be edited while it has no distributions.
 
 Do not duplicate these rules in every component. Server-side implementation must be the single source of truth.
