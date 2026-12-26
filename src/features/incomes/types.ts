@@ -6,16 +6,22 @@ export const FREQUENCIES = ["monthly", "weekly", "daily", "variable"] as const;
 
 export type Frequency = (typeof FREQUENCIES)[number];
 
+export type DistributionMode = "amount" | "percentage";
+
 export type Distribution = {
   id: string;
   categoryId: string;
+  mode: DistributionMode;
   amount: number;
+  percentage?: number;
 };
 
 export type DistributionDocument = {
   _id: ObjectId;
   categoryId: ObjectId;
-  amount: number;
+  mode?: DistributionMode;
+  amount?: number;
+  percentage?: number;
   deletedAt: Date | null;
   createdAt: Date;
 };

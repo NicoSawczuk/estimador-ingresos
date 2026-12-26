@@ -9,9 +9,10 @@ import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import type { Category } from "@/features/categories/types";
-import { formatAmount } from "@/features/incomes/format";
+import { formatAmount, formatPercentage } from "@/features/incomes/format";
 import type { Distribution, Income } from "@/features/incomes/types";
 import { updateDistribution } from "../actions";
+import { distributionPercentage } from "../calculate";
 import type { DistributionState } from "../types";
 import { DeleteDistributionModal } from "./DeleteDistributionModal";
 
@@ -20,11 +21,15 @@ const initialState: DistributionState = { status: "idle", fieldErrors: {} };
 export function SavedDistributionRow({
   incomeId,
   currency,
+  totalCents,
+  usedCategoryIds,
   distribution,
   categories,
 }: {
   incomeId: string;
   currency: Income["currency"];
+  totalCents: number;
+  usedCategoryIds: string[];
   distribution: Distribution;
   categories: Category[];
 }) {
@@ -33,6 +38,7 @@ export function SavedDistributionRow({
   const category = categories.find(
     (candidate) => candidate.id === distribution.categoryId,
   );
+  const percentage = distributionPercentage(totalCents, distribution);
 
   return (
     <li className="rounded-xl border border-border bg-surface px-3 py-2">
@@ -41,6 +47,7 @@ export function SavedDistributionRow({
           incomeId={incomeId}
           distribution={distribution}
           categories={categories}
+          usedCategoryIds={usedCategoryIds}
           onDone={stopEditing}
           onCancel={stopEditing}
         />
@@ -53,6 +60,9 @@ export function SavedDistributionRow({
             </span>
           </span>
           <span className="flex shrink-0 items-center gap-2">
+            <span className="font-mono text-sm tabular-nums text-muted-foreground">
+              {formatPercentage(percentage)}
+            </span>
             <span className="font-mono text-sm tabular-nums">
               {formatAmount(distribution.amount, currency)}
             </span>
@@ -78,12 +88,14 @@ function EditDistributionForm({
   incomeId,
   distribution,
   categories,
+  usedCategoryIds,
   onDone,
   onCancel,
 }: {
   incomeId: string;
   distribution: Distribution;
   categories: Category[];
+  usedCategoryIds: string[];
   onDone: () => void;
   onCancel: () => void;
 }) {
@@ -91,10 +103,20 @@ function EditDistributionForm({
     updateDistribution,
     initialState,
   );
+  const editableCategories = categories.filter(
+    (category) =>
+      category.id === distribution.categoryId ||
+      !usedCategoryIds.includes(category.id),
+  );
   const categoryRef = useRef<HTMLSelectElement>(null);
-  const amountRef = useRef<HTMLInputElement>(null);
+  const valueRef = useRef<HTMLInputElement>(null);
+  const isPercentage = distribution.mode === "percentage";
   const [categoryId, setCategoryId] = useState(distribution.categoryId);
-  const [amount, setAmount] = useState(String(distribution.amount));
+  const [value, setValue] = useState(
+    isPercentage
+      ? String(distribution.percentage ?? 0)
+      : String(distribution.amount),
+  );
 
   useEffect(() => {
     if (state.status === "success") {
@@ -103,19 +125,23 @@ function EditDistributionForm({
       if (categoryRef.current) {
         categoryRef.current.value = categoryId;
       }
-      if (amountRef.current) {
-        amountRef.current.value = amount;
+      if (valueRef.current) {
+        valueRef.current.value = value;
       }
     }
-  }, [state, categoryId, amount, onDone]);
+  }, [state, categoryId, value, onDone]);
 
   const categoryFieldId = `distribution-${distribution.id}-category`;
-  const amountFieldId = `distribution-${distribution.id}-amount`;
+  const valueFieldId = `distribution-${distribution.id}-value`;
+  const valueError = isPercentage
+    ? state.fieldErrors.percentage
+    : state.fieldErrors.amount;
 
   return (
     <form action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="incomeId" value={incomeId} />
       <input type="hidden" name="distributionId" value={distribution.id} />
+      <input type="hidden" name="mode" value={distribution.mode} />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
         <Field
           label="Categoría"
@@ -136,7 +162,7 @@ function EditDistributionForm({
                 : undefined
             }
           >
-            {categories.map((category) => (
+            {editableCategories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
               </option>
@@ -145,27 +171,31 @@ function EditDistributionForm({
         </Field>
 
         <Field
-          label="Monto"
-          htmlFor={amountFieldId}
-          error={state.fieldErrors.amount}
+          label={isPercentage ? "Porcentaje" : "Monto"}
+          htmlFor={valueFieldId}
+          error={valueError}
           className="sm:w-44"
         >
           <Input
-            ref={amountRef}
-            id={amountFieldId}
-            name="amount"
+            ref={valueRef}
+            id={valueFieldId}
+            name={isPercentage ? "percentage" : "amount"}
             type="number"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            invalid={Boolean(state.fieldErrors.amount)}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            invalid={Boolean(valueError)}
             aria-describedby={
-              state.fieldErrors.amount ? `${amountFieldId}-error` : undefined
+              valueError ? `${valueFieldId}-error` : undefined
             }
           />
         </Field>
       </div>
 
-      {state.message && <Alert tone="danger">{state.message}</Alert>}
+      {(state.message || state.fieldErrors.mode) && (
+        <Alert tone="danger">
+          {state.message ?? state.fieldErrors.mode}
+        </Alert>
+      )}
 
       <div className="flex items-center gap-2">
         <Button type="submit" disabled={isPending}>

@@ -7,6 +7,14 @@ export const frequencyLabel: Record<Income["frequency"], string> = {
   variable: "Variable",
 };
 
+export function formatPercentage(value: number) {
+  const formatted = new Intl.NumberFormat("es-AR", {
+    maximumFractionDigits: 2,
+  }).format(value);
+
+  return `${formatted}%`;
+}
+
 export function formatAmount(amount: number, currency: Income["currency"]) {
   return new Intl.NumberFormat("es-AR", {
     style: "currency",

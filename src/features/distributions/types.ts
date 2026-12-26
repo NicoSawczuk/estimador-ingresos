@@ -1,4 +1,8 @@
-export type DistributionField = "categoryId" | "amount";
+export type DistributionField =
+  | "categoryId"
+  | "mode"
+  | "amount"
+  | "percentage";
 
 export type DistributionState = {
   status: "idle" | "success" | "error";
