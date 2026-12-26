@@ -8,6 +8,7 @@ import { ListCard, ListRow } from "@/components/ui/ListCard";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CreateIncomeModal } from "@/features/incomes/components/CreateIncomeModal";
+import { DeleteIncomeModal } from "@/features/incomes/components/DeleteIncomeModal";
 import { EditIncomeModal } from "@/features/incomes/components/EditIncomeModal";
 import { listActiveIncomesByTypeId } from "@/features/incomes/queries";
 import type { Income } from "@/features/incomes/types";
@@ -117,6 +118,10 @@ async function IncomeTypeContent({
                     <span>{frequencyLabel[income.frequency]}</span>
                   </div>
                   <EditIncomeModal
+                    income={income}
+                    incomeTypeId={incomeType.id}
+                  />
+                  <DeleteIncomeModal
                     income={income}
                     incomeTypeId={incomeType.id}
                   />

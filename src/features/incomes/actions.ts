@@ -10,6 +10,7 @@ import { createIncomeSchema, updateIncomeSchema } from "./schemas";
 import {
   INCOMES_COLLECTION,
   type CreateIncomeState,
+  type DeleteIncomeState,
   type IncomeDocument,
   type UpdateIncomeState,
 } from "./types";
@@ -100,6 +101,56 @@ export async function createIncome(
 
   refresh();
   return { status: "success", fieldErrors: {} };
+}
+
+export async function deleteIncome(
+  _previousState: DeleteIncomeState,
+  formData: FormData,
+): Promise<DeleteIncomeState> {
+  const rawIncomeId = formData.get("incomeId");
+  const rawIncomeTypeId = formData.get("incomeTypeId");
+
+  if (
+    typeof rawIncomeId !== "string" ||
+    !ObjectId.isValid(rawIncomeId) ||
+    typeof rawIncomeTypeId !== "string" ||
+    !ObjectId.isValid(rawIncomeTypeId)
+  ) {
+    return {
+      status: "error",
+      message: "El ingreso no existe o ya fue eliminado.",
+    };
+  }
+
+  try {
+    const db = await getDatabase();
+    const result = await db
+      .collection<IncomeDocument>(INCOMES_COLLECTION)
+      .updateOne(
+        {
+          _id: new ObjectId(rawIncomeId),
+          incomeTypeId: new ObjectId(rawIncomeTypeId),
+          deletedAt: null,
+        },
+        { $set: { deletedAt: new Date() } },
+      );
+
+    if (result.matchedCount === 0) {
+      return {
+        status: "error",
+        message: "El ingreso no existe o ya fue eliminado.",
+      };
+    }
+  } catch (error: unknown) {
+    console.error("Failed to delete income", error);
+    return {
+      status: "error",
+      message: "No se pudo eliminar el ingreso. Intentá nuevamente.",
+    };
+  }
+
+  refresh();
+  return { status: "success" };
 }
 
 export async function updateIncome(

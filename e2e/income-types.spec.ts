@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { MongoClient } from "mongodb";
+import { E2E_DATABASE_NAME, E2E_DATABASE_URI } from "./constants";
 import { clearDatabase } from "./helpers";
 
 test.beforeEach(async () => {
@@ -701,4 +703,312 @@ test("keeps the income type when the deletion confirmation is cancelled", async 
 
   await page.reload();
   await expect(item).toHaveCount(1);
+});
+
+test("opens the delete confirmation dialog for an income", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("USD");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("1250");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("monthly");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "USD 1.250,00" });
+  await expect(income).toHaveCount(1);
+  await income.getByRole("button", { name: "Eliminar" }).click();
+
+  const deleteModal = page.getByRole("dialog", {
+    name: "Eliminar ingreso",
+  });
+  await expect(deleteModal).toBeVisible();
+  await expect(
+    deleteModal.getByRole("button", { name: "Cancelar" }),
+  ).toBeVisible();
+  await expect(
+    deleteModal.getByRole("button", { name: "Eliminar" }),
+  ).toBeVisible();
+});
+
+test("soft-deletes the income for the selected type, removes it from the list and total, and keeps the document with deletedAt", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+
+  for (const income of [
+    { amount: "150000", note: "A borrar" },
+    { amount: "50000", note: "" },
+    { amount: "25000", note: "" },
+  ]) {
+    await page.getByRole("button", { name: "Cargar ingreso" }).click();
+    const createIncomeModal = page.getByRole("dialog", {
+      name: "Nuevo ingreso",
+    });
+    await createIncomeModal.getByLabel("Monto").fill(income.amount);
+    await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+    await createIncomeModal
+      .getByLabel("Frecuencia")
+      .selectOption("monthly");
+    if (income.note) {
+      await createIncomeModal.getByLabel("Nota").fill(income.note);
+    }
+    await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+    await expect(createIncomeModal).toBeHidden();
+  }
+
+  await expect(
+    page.getByText("ARS 225.000,00", { exact: true }),
+  ).toBeVisible();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 150.000,00" });
+  await income.getByRole("button", { name: "Eliminar" }).click();
+
+  const deleteModal = page.getByRole("dialog", {
+    name: "Eliminar ingreso",
+  });
+  await deleteModal.getByRole("button", { name: "Eliminar" }).click();
+
+  await expect(deleteModal).toBeHidden();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "ARS 150.000,00" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "ARS 50.000,00" }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "ARS 25.000,00" }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByText("ARS 75.000,00", { exact: true }),
+  ).toBeVisible();
+
+  await page.reload();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "ARS 150.000,00" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "ARS 50.000,00" }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByText("ARS 75.000,00", { exact: true }),
+  ).toBeVisible();
+
+  const client = new MongoClient(E2E_DATABASE_URI);
+  await client.connect();
+  try {
+    const docs = await client
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes")
+      .find({})
+      .toArray();
+    expect(docs).toHaveLength(3);
+
+    const deleted = docs.find((doc) => doc.amount === 150000);
+    expect(deleted).toBeTruthy();
+    expect(deleted?.note).toBe("A borrar");
+    expect(deleted?.currency).toBe("ARS");
+    expect(deleted?.deletedAt).toBeInstanceOf(Date);
+
+    const active = docs.find((doc) => doc.amount === 50000);
+    expect(active).toBeTruthy();
+    expect(active?.deletedAt).toBeNull();
+  } finally {
+    await client.close();
+  }
+});
+
+test("keeps the income visible and unchanged when the deletion confirmation is cancelled", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Cargar tipo" }).click();
+  const createTypeModal = page.getByRole("dialog", {
+    name: "Nuevo tipo de ingreso",
+  });
+  await createTypeModal.getByLabel("Título").fill("Salary");
+  await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+  await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+
+  await page.getByRole("link", { name: "Salary" }).click();
+  await page.getByRole("button", { name: "Cargar ingreso" }).click();
+  const createIncomeModal = page.getByRole("dialog", {
+    name: "Nuevo ingreso",
+  });
+  await createIncomeModal.getByLabel("Monto").fill("150000");
+  await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+  await createIncomeModal.getByLabel("Frecuencia").selectOption("weekly");
+  await createIncomeModal.getByLabel("Nota").fill("No borrar");
+  await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+  await expect(createIncomeModal).toBeHidden();
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 150.000,00" });
+  await expect(income).toHaveCount(1);
+  await income.getByRole("button", { name: "Eliminar" }).click();
+
+  const deleteModal = page.getByRole("dialog", {
+    name: "Eliminar ingreso",
+  });
+  await deleteModal.getByRole("button", { name: "Cancelar" }).click();
+
+  await expect(deleteModal).toBeHidden();
+  await expect(income).toHaveCount(1);
+  await expect(income).toContainText("ARS 150.000,00");
+  await expect(income).toContainText("24/12/2026");
+  await expect(income).toContainText("Semanal");
+  await expect(income).toContainText("No borrar");
+  await expect(
+    page.getByText("ARS 150.000,00", { exact: true }).first(),
+  ).toBeVisible();
+
+  await page.reload();
+  await expect(income).toHaveCount(1);
+  await expect(income).toContainText("ARS 150.000,00");
+  await expect(income).toContainText("No borrar");
+
+  const client = new MongoClient(E2E_DATABASE_URI);
+  await client.connect();
+  try {
+    const docs = await client
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes")
+      .find({})
+      .toArray();
+    expect(docs).toHaveLength(1);
+    expect(docs[0].deletedAt).toBeNull();
+  } finally {
+    await client.close();
+  }
+});
+
+test("does not delete an income that belongs to another income type", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  const createType = async (title: string) => {
+    await page.getByRole("button", { name: "Cargar tipo" }).click();
+    const createTypeModal = page.getByRole("dialog", {
+      name: "Nuevo tipo de ingreso",
+    });
+    await createTypeModal.getByLabel("Título").fill(title);
+    await createTypeModal.getByLabel("Moneda").selectOption("ARS");
+    await createTypeModal.getByRole("button", { name: "Guardar" }).click();
+    await expect(createTypeModal).toBeHidden();
+  };
+
+  const createIncome = async (title: string, amount: string) => {
+    await page.getByRole("link", { name: title }).click();
+    await page.getByRole("button", { name: "Cargar ingreso" }).click();
+    const createIncomeModal = page.getByRole("dialog", {
+      name: "Nuevo ingreso",
+    });
+    await createIncomeModal.getByLabel("Monto").fill(amount);
+    await createIncomeModal.getByLabel("Fecha").fill("2026-12-24");
+    await createIncomeModal
+      .getByLabel("Frecuencia")
+      .selectOption("monthly");
+    await createIncomeModal.getByRole("button", { name: "Guardar" }).click();
+    await expect(createIncomeModal).toBeHidden();
+  };
+
+  await createType("Salary");
+  await createIncome("Salary", "150000");
+  await page.goto("/");
+  await createType("Freelance");
+  await createIncome("Freelance", "50000");
+
+  const client = new MongoClient(E2E_DATABASE_URI);
+  await client.connect();
+  let salaryIncomeId: string;
+  try {
+    const docs = await client
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes")
+      .find({})
+      .toArray();
+    const salaryIncome = docs.find((doc) => doc.amount === 150000);
+    expect(salaryIncome).toBeTruthy();
+    salaryIncomeId = salaryIncome!._id.toString();
+  } finally {
+    await client.close();
+  }
+
+  const income = page
+    .getByRole("listitem")
+    .filter({ hasText: "ARS 50.000,00" });
+  await income.getByRole("button", { name: "Eliminar" }).click();
+
+  const deleteModal = page.getByRole("dialog", {
+    name: "Eliminar ingreso",
+  });
+  await deleteModal.evaluate((dialog, value) => {
+    const input = dialog.querySelector<HTMLInputElement>(
+      'input[name="incomeId"]',
+    );
+    if (input) {
+      input.value = value;
+    }
+  }, salaryIncomeId);
+  await deleteModal.getByRole("button", { name: "Eliminar" }).click();
+
+  await expect(deleteModal).toBeVisible();
+  await expect(deleteModal.getByRole("alert")).toContainText(
+    "El ingreso no existe o ya fue eliminado.",
+  );
+
+  const verifyClient = new MongoClient(E2E_DATABASE_URI);
+  await verifyClient.connect();
+  try {
+    const docs = await verifyClient
+      .db(E2E_DATABASE_NAME)
+      .collection("incomes")
+      .find({})
+      .toArray();
+    expect(docs).toHaveLength(2);
+    for (const doc of docs) {
+      expect(doc.deletedAt).toBeNull();
+    }
+  } finally {
+    await verifyClient.close();
+  }
+
+  await page.reload();
+  await expect(income).toHaveCount(1);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Salary" }).click();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "ARS 150.000,00" }),
+  ).toHaveCount(1);
 });

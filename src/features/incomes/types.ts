@@ -42,3 +42,8 @@ export type UpdateIncomeState = {
   message?: string;
   frequency?: string;
 };
+
+export type DeleteIncomeState = {
+  status: "idle" | "success" | "error";
+  message?: string;
+};
